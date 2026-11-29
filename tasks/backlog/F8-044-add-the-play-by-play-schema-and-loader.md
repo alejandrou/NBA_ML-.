@@ -81,13 +81,28 @@ loader, so `nba` can hold every game's events.
 - `nba-data backfill play-by-play --season N ... --execute-approved-play-by-play-backfill
   [--require-complete] [--output dir]` loads cached pages for the season's
   selected games: an unchanged page is a no-op, a changed page adds a feed and
-  moves `is_current`, a game missing from `core.games` fails the season, an
-  unknown player id is stored unresolved and counted. Reports per season: games,
-  feeds added, events, participants, unresolved ids, status counts.
+  moves `is_current`, an unknown player id is stored unresolved and counted.
+  Reports per season: games, feeds added, events, participants, unresolved ids,
+  status counts, documented exceptions.
+- **Games without a `core.games` row.** Seven selected games have a cached box
+  score but were quarantined by F8-018 as source errors and are absent from
+  `core.games` (`GAME_DATASET_ACQUISITION.md`, *Quarantines — source errors*;
+  `PLAY_BY_PLAY_ACQUISITION.md`, *Which games*): `201703250LAC`,
+  `201711110UTA`, `201711240DEN`, `201712040NOP`, `202212250DEN`,
+  `202303020GSW`, `202311210PHI`. The loader holds them as one named constant
+  citing that table. Each is skipped, writes nothing, and is listed in its
+  season's report as a documented exception with its F8-018 code; it does not
+  fail the season, including under `--require-complete`. Any other selected
+  game missing from `core.games` fails the season. A documented exception that
+  has a `core.games` row is loaded normally and reported as a stale exception.
+  Coverage is required for the other 14,435 games.
 - Tests: rerun writes nothing; a changed page adds a version and keeps the old
   one; one current feed per game is enforced by the database; unresolved ids are
-  kept; missing pages fail only with `--require-complete`; refuses without the
-  approval flag or against a read-only target.
+  kept; missing pages fail only with `--require-complete`; a documented
+  exception without a `core.games` row is reported and does not fail
+  `--require-complete`; an undocumented game without a `core.games` row fails
+  the season; a documented exception that has a row is loaded and flagged
+  stale; refuses without the approval flag or against a read-only target.
 - `MIGRATION_HEAD_HANDOVER.md` documents `0014`. A handoff card in the app
   track's `tasks/planning/` and an Open entry in `tasks/CROSS_TRACK.md` (additive).
 

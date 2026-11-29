@@ -9,6 +9,11 @@ Every URL is derived from pages already in the cache, never guessed:
 2. `plan_game_box_scores` reads the cached month pages, selects the season's
    regular-season games plus the NBA Cup final, and checks the count against a
    reviewed per-season table before writing the box-score URLs.
+3. `plan_game_play_by_play` (F8-041) plans the play-by-play page of exactly
+   the games step 2 selects, and only once every one of their box scores is
+   cached, so play-by-play never covers a game the database lacks.
+   `verify_play_by_play_manifest_scope` repeats both checks against an
+   approved manifest before it is acquired.
 
 Schedule pages never mark playoff games and show the NBA Cup final like any Cup
 game (F8-001 findings 2 and 3), so the selection is by date: with a play-in row
@@ -34,8 +39,10 @@ from nba_data.scraping.cache import HtmlCache
 from nba_data.scraping.game_pilot_manifest import (
     PAGE_TYPE_BOX_SCORE,
     PAGE_TYPE_LEAGUE_SCHEDULE,
+    PAGE_TYPE_PLAY_BY_PLAY,
     box_score_url,
     league_schedule_url,
+    play_by_play_url,
 )
 from nba_data.scraping.game_season_manifest import (
     MAX_ABSOLUTE_REQUESTS_PER_MINUTE,
@@ -43,6 +50,7 @@ from nba_data.scraping.game_season_manifest import (
     STAGE_2_SEASON_END_YEARS,
     STATUS_DRAFT,
     WRITE_TARGET,
+    GameSeasonManifest,
     is_schedule_month,
     validate_game_season_manifest,
 )
@@ -79,6 +87,7 @@ is corrected from the cached pages with the evidence on a card, never loosened.
 DRAFT_KIND_SEASON_PAGE = "season-page"
 DRAFT_KIND_SCHEDULE_MONTHS = "schedule-months"
 DRAFT_KIND_BOX_SCORES = "box-scores"
+DRAFT_KIND_PLAY_BY_PLAY = "play-by-play"
 DEFAULT_DRAFT_DIR = Path("reports/game-season")
 
 
@@ -283,6 +292,105 @@ def plan_game_box_scores(
     )
 
 
+def plan_game_play_by_play(
+    season_end_year: int,
+    *,
+    cache: HtmlCache,
+    planned_at: datetime,
+    expected_counts: Mapping[int, int] = EXPECTED_SELECTED_GAMES,
+) -> GameSeasonPlan:
+    """Plan the play-by-play page of every game the box-score plan selects (F8-041).
+
+    Fails closed: if any selected game's box score is not cached, nothing is
+    planned, so play-by-play never covers a game the box-score acquisition
+    has not.
+    """
+
+    selection = select_season_games(
+        season_end_year, cache=cache, expected_counts=expected_counts
+    )
+    game_ids = [_selected_game_id(game) for game in selection.games]
+    missing_box_scores = [
+        box_score_url(game_id) for game_id in game_ids if not cache.exists(box_score_url(game_id))
+    ]
+    if missing_box_scores:
+        msg = (
+            f"{len(missing_box_scores)} of the {len(game_ids)} selected box scores for the "
+            f"{season_end_year} season are not cached; acquire the box scores first: "
+            + ", ".join(missing_box_scores[:5])
+        )
+        raise GameSeasonPlanningError(msg)
+
+    entries = [
+        _play_by_play_entry(season_end_year, game, selection) for game in selection.games
+    ]
+    summary: dict[str, object] = {
+        "season_end_year": season_end_year,
+        "season_page_url": selection.season_page_url,
+        "selection_rule": selection.rule,
+        "selected_games": len(selection.games),
+        "cached_box_scores": len(game_ids),
+        "planned_pages": len(entries),
+        "cached_pages": sum(cache.exists(str(entry["url"])) for entry in entries),
+    }
+    return _plan(
+        DRAFT_KIND_PLAY_BY_PLAY,
+        season_end_year,
+        PAGE_TYPE_PLAY_BY_PLAY,
+        entries,
+        summary,
+        planned_at,
+        task_id="F8-041",
+    )
+
+
+def verify_play_by_play_manifest_scope(
+    manifest: GameSeasonManifest,
+    *,
+    cache: HtmlCache,
+    expected_counts: Mapping[int, int] = EXPECTED_SELECTED_GAMES,
+) -> None:
+    """Refuse a play-by-play manifest that is not exactly its season's Stage 2 games.
+
+    The manifest's own checks bound each game's date by a season window, and the
+    windows of consecutive seasons overlap, so a game of the next season can pass
+    them. This compares the manifest's game ids with the selection made again
+    from the cache, and requires every selected box score to be cached, as the
+    planner does. Offline; the acquire command runs it before creating a client.
+    """
+
+    if manifest.page_type != PAGE_TYPE_PLAY_BY_PLAY:
+        msg = f"{manifest.manifest_id} is a {manifest.page_type} manifest, not play_by_play"
+        raise GameSeasonPlanningError(msg)
+
+    selection = select_season_games(
+        manifest.season_end_year, cache=cache, expected_counts=expected_counts
+    )
+    selected = {_selected_game_id(game) for game in selection.games}
+    listed = {entry.game_id for entry in manifest.entries}
+    outside = sorted(str(game_id) for game_id in listed - selected)
+    absent = sorted(selected - {game_id for game_id in listed if game_id is not None})
+    if outside or absent:
+        msg = (
+            f"{manifest.manifest_id} does not list exactly the {len(selected)} games Stage 2 "
+            f"selected for the {manifest.season_end_year} season: "
+            f"{len(outside)} not selected ({', '.join(outside[:5]) or 'none'}), "
+            f"{len(absent)} missing ({', '.join(absent[:5]) or 'none'})"
+        )
+        raise GameSeasonPlanningError(msg)
+
+    missing_box_scores = sorted(
+        box_score_url(game_id) for game_id in selected if not cache.exists(box_score_url(game_id))
+    )
+    if missing_box_scores:
+        msg = (
+            f"{len(missing_box_scores)} of the {len(selected)} selected box scores for the "
+            f"{manifest.season_end_year} season are not cached; acquire the box scores first: "
+            + ", ".join(missing_box_scores[:5])
+        )
+        raise GameSeasonPlanningError(msg)
+
+
 def default_draft_path(season_end_year: int, kind: str) -> Path:
     return DEFAULT_DRAFT_DIR / f"NBA_{season_end_year}_{kind}.draft.json"
 
@@ -412,24 +520,48 @@ def _schedule_entry(season_end_year: int, month: str | None, reason: str) -> dic
     }
 
 
+def _selected_game_id(game: ScheduleGame) -> str:
+    if game.game_id is None:  # `played` guarantees an id; this keeps mypy honest
+        msg = "A selected game has no box score id"
+        raise GameSeasonPlanningError(msg)
+    return game.game_id
+
+
+def _game_reason(game_id: str, game: ScheduleGame, selection: SeasonGameSelection) -> str:
+    reason = f"{game.game_date.isoformat()} {game.visitor_code} at {game.home_code}"
+    if game.notes:
+        reason = f"{reason}; {game.notes}"
+    month = selection.months_by_game_id[game_id]
+    return f"{reason} (listed on the {month} page)"
+
+
 def _box_score_entry(
     season_end_year: int,
     game: ScheduleGame,
     selection: SeasonGameSelection,
 ) -> dict[str, object]:
-    if game.game_id is None:  # `played` guarantees an id; this keeps mypy honest
-        msg = "A selected game has no box score id"
-        raise GameSeasonPlanningError(msg)
-    reason = f"{game.game_date.isoformat()} {game.visitor_code} at {game.home_code}"
-    if game.notes:
-        reason = f"{reason}; {game.notes}"
-    month = selection.months_by_game_id[game.game_id]
+    game_id = _selected_game_id(game)
     return {
         "page_type": PAGE_TYPE_BOX_SCORE,
-        "url": box_score_url(game.game_id),
+        "url": box_score_url(game_id),
         "season_end_year": season_end_year,
-        "game_id": game.game_id,
-        "reason": f"{reason} (listed on the {month} page)",
+        "game_id": game_id,
+        "reason": _game_reason(game_id, game, selection),
+    }
+
+
+def _play_by_play_entry(
+    season_end_year: int,
+    game: ScheduleGame,
+    selection: SeasonGameSelection,
+) -> dict[str, object]:
+    game_id = _selected_game_id(game)
+    return {
+        "page_type": PAGE_TYPE_PLAY_BY_PLAY,
+        "url": play_by_play_url(game_id),
+        "season_end_year": season_end_year,
+        "game_id": game_id,
+        "reason": _game_reason(game_id, game, selection),
     }
 
 
@@ -440,9 +572,11 @@ def _plan(
     entries: list[dict[str, object]],
     summary: dict[str, object],
     planned_at: datetime,
+    *,
+    task_id: str = "F8-004",
 ) -> GameSeasonPlan:
     manifest: dict[str, object] = {
-        "manifest_id": f"F8-004-NBA_{season_end_year}-{kind}-draft-{planned_at:%Y%m%d}",
+        "manifest_id": f"{task_id}-NBA_{season_end_year}-{kind}-draft-{planned_at:%Y%m%d}",
         "status": STATUS_DRAFT,
         "approved_by_owner": False,
         "approved_at": None,
@@ -470,6 +604,7 @@ def _plan(
 
 __all__ = [
     "DRAFT_KIND_BOX_SCORES",
+    "DRAFT_KIND_PLAY_BY_PLAY",
     "DRAFT_KIND_SCHEDULE_MONTHS",
     "DRAFT_KIND_SEASON_PAGE",
     "EXPECTED_SELECTED_GAMES",
@@ -478,7 +613,9 @@ __all__ = [
     "SeasonGameSelection",
     "default_draft_path",
     "plan_game_box_scores",
+    "plan_game_play_by_play",
     "plan_game_schedules",
     "select_season_games",
+    "verify_play_by_play_manifest_scope",
     "write_draft_manifest",
 ]

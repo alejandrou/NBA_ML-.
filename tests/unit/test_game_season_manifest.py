@@ -28,6 +28,16 @@ def _box(game_id: str, season_end_year: int = 2024) -> dict[str, object]:
     }
 
 
+def _pbp(game_id: str, season_end_year: int = 2024) -> dict[str, object]:
+    return {
+        "page_type": "play_by_play",
+        "url": f"{BASE}/boxscores/pbp/{game_id}.html",
+        "season_end_year": season_end_year,
+        "game_id": game_id,
+        "reason": "Play-by-play of a selected game.",
+    }
+
+
 def _schedule(month: str | None, season_end_year: int = 2024) -> dict[str, object]:
     suffix = f"-{month}" if month else ""
     return {
@@ -144,7 +154,7 @@ def _set(path: tuple[str, ...], value: object) -> Callable[[dict[str, Any]], Non
         (_set(("approved_at",), "2026-10-25T12:00:00"), "approved_at must carry a timezone"),
         (_set(("approval_basis",), " "), "approval_basis must be a non-empty string"),
         (_set(("scope", "season_end_year"), 2027), "must be a Stage 2 season"),
-        (_set(("scope", "page_type"), "play_by_play"), "scope.page_type must be one of"),
+        (_set(("scope", "page_type"), "shot_chart"), "scope.page_type must be one of"),
         (_set(("scope", "max_urls"), 1), "entries exceeds scope.max_urls"),
         (_set(("acquisition_policy", "sequential"), False), "sequential must be true"),
         (_set(("acquisition_policy", "requests_per_minute"), 11), "between 1 and 10"),
@@ -241,3 +251,70 @@ def test_an_unreadable_manifest_is_refused(tmp_path: Path) -> None:
     path.write_text("{", encoding="utf-8")
     with pytest.raises(GameSeasonManifestError, match="JSON is invalid"):
         load_game_season_manifest(path, require_approval=False)
+
+
+@pytest.mark.unit
+def test_an_approved_play_by_play_manifest_loads() -> None:
+    raw = _raw(page_type="play_by_play", entries=[_pbp("202310240DEN"), _pbp("202404140IND")])
+
+    manifest = validate_game_season_manifest(raw, require_approval=True)
+
+    assert manifest.page_type == "play_by_play"
+    assert [entry.page_type for entry in manifest.entries] == ["play_by_play", "play_by_play"]
+    assert [entry.game_id for entry in manifest.entries] == ["202310240DEN", "202404140IND"]
+
+
+@pytest.mark.unit
+def test_a_play_by_play_manifest_keeps_the_1400_url_ceiling() -> None:
+    raw = _raw(page_type="play_by_play", entries=[_pbp("202310240DEN")])
+    raw["scope"]["max_urls"] = 1401
+
+    with pytest.raises(GameSeasonManifestError, match="between 1 and 1400 for one season"):
+        validate_game_season_manifest(raw, require_approval=True)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        (_pbp("202210240DEN"), "outside the 2024 season window"),
+        (_pbp("202411010DEN"), "outside the 2024 season window"),
+        (_pbp("202310240DEN", season_end_year=2025), "must be the manifest's season 2024"),
+        (
+            {**_pbp("202310240DEN"), "url": f"{BASE}/boxscores/202310240DEN.html"},
+            "play_by_play URL of its game_id",
+        ),
+        (
+            {**_pbp("202310240DEN"), "url": f"{BASE}/boxscores/pbp/202310250NYK.html"},
+            "play_by_play URL of its game_id",
+        ),
+        (
+            {**_pbp("202310240DEN"), "url": f"{BASE}/boxscores/pbp/202310240DEN.html#q1"},
+            "explicit https://www.basketball-reference.com URL",
+        ),
+        (_pbp("202310240TOT"), "marker, not a team"),
+    ],
+)
+def test_an_unsafe_play_by_play_entry_is_refused(entry: dict[str, object], message: str) -> None:
+    raw = _raw(page_type="play_by_play", entries=[entry])
+
+    with pytest.raises(GameSeasonManifestError, match=message):
+        validate_game_season_manifest(raw, require_approval=True)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("page_type", "entries"),
+    [
+        ("play_by_play", [_pbp("202310240DEN"), _box("202310250NYK")]),
+        ("box_score", [_box("202310240DEN"), _pbp("202310250NYK")]),
+        ("play_by_play", [_pbp("202310240DEN"), _schedule("may")]),
+    ],
+)
+def test_a_mixed_type_manifest_is_refused(
+    page_type: str, entries: list[dict[str, object]]
+) -> None:
+    raw = _raw(page_type=page_type, entries=entries)
+
+    with pytest.raises(GameSeasonManifestError, match="page_type must be the manifest's page type"):
+        validate_game_season_manifest(raw, require_approval=True)

@@ -37,20 +37,27 @@ from nba_data.scraping.game_season_manifest import (
 BASE = "https://www.basketball-reference.com"
 GAME_IDS = ("202310240DEN", "202310250NYK", "202312090LAL", "202404140IND")
 URLS = tuple(f"{BASE}/boxscores/{game_id}.html" for game_id in GAME_IDS)
+PBP_URLS = tuple(f"{BASE}/boxscores/pbp/{game_id}.html" for game_id in GAME_IDS)
 SCHEDULE_URL = f"{BASE}/leagues/NBA_2024_games-may.html"
 FETCHED_AT = datetime(2026, 10, 25, 12, 0, 0, tzinfo=UTC)
 PAGE = "<!DOCTYPE html><html><body>page</body></html>"
 TEST_USER_AGENT = "nba-data-tests/0.1 contact:tests@nba-data.invalid"
 
 
-def _raw_manifest(*, approved: bool = True, requests_per_minute: int = 10) -> dict[str, Any]:
+def _raw_manifest(
+    *,
+    approved: bool = True,
+    requests_per_minute: int = 10,
+    page_type: str = "box_score",
+) -> dict[str, Any]:
+    urls = PBP_URLS if page_type == "play_by_play" else URLS
     return {
         "manifest_id": "F8-004-test",
         "status": "approved" if approved else "draft",
         "approved_by_owner": approved,
         "approved_at": "2026-10-25T12:00:00Z" if approved else None,
         "approval_basis": "Test fixture approval." if approved else None,
-        "scope": {"season_end_year": 2024, "page_type": "box_score", "max_urls": len(GAME_IDS)},
+        "scope": {"season_end_year": 2024, "page_type": page_type, "max_urls": len(GAME_IDS)},
         "acquisition_policy": {
             "cache_first": True,
             "sequential": True,
@@ -61,13 +68,13 @@ def _raw_manifest(*, approved: bool = True, requests_per_minute: int = 10) -> di
         },
         "entries": [
             {
-                "page_type": "box_score",
+                "page_type": page_type,
                 "url": url,
                 "season_end_year": 2024,
                 "game_id": game_id,
                 "reason": "Regular-season game.",
             }
-            for game_id, url in zip(GAME_IDS, URLS, strict=True)
+            for game_id, url in zip(GAME_IDS, urls, strict=True)
         ],
     }
 
@@ -707,3 +714,340 @@ def test_cli_plans_write_drafts_offline_and_never_overwrite(
     assert "plan and acquire the schedules first" in _flat(box_scores.output)
     assert created == []
     assert not (tmp_path / "cache").exists()
+
+
+def _pbp_manifest() -> GameSeasonManifest:
+    return _manifest(page_type="play_by_play")
+
+
+@pytest.mark.unit
+def test_a_play_by_play_manifest_skips_cached_pages_and_resumes_after_max_fetches(
+    tmp_path: Path,
+) -> None:
+    cache = HtmlCache(tmp_path)
+    cache.set(PBP_URLS[1], PAGE)
+    first = FakeSeasonClient()
+
+    report = acquire_game_season_manifest(
+        _pbp_manifest(), cache=cache, client=first, max_fetches=2, clock=first.clock
+    )
+
+    assert report.page_type == "play_by_play"
+    assert first.calls == [PBP_URLS[0], PBP_URLS[2]]
+    assert report.stopped_reason == "max_fetches"
+    assert report.cache_hits == 1
+    assert not cache.exists(PBP_URLS[3])
+
+    second = FakeSeasonClient()
+    resumed = acquire_game_season_manifest(
+        _pbp_manifest(), cache=cache, client=second, max_fetches=2, clock=second.clock
+    )
+
+    assert second.calls == [PBP_URLS[3]]
+    assert resumed.completed is True
+    assert all(cache.exists(url) for url in PBP_URLS)
+    assert not any(cache.exists(url) for url in URLS)
+
+    third = FakeSeasonClient()
+    rerun = acquire_game_season_manifest(
+        _pbp_manifest(), cache=cache, client=third, clock=third.clock
+    )
+    assert third.calls == []
+    assert rerun.live_request_count == 0
+
+
+@pytest.mark.unit
+def test_a_play_by_play_manifest_stops_on_a_429(tmp_path: Path) -> None:
+    cache = HtmlCache(tmp_path)
+    client = FakeSeasonClient(rate_limit_on=PBP_URLS[1])
+
+    with pytest.raises(GameSeasonAcquisitionStopped) as raised:
+        acquire_game_season_manifest(
+            _pbp_manifest(), cache=cache, client=client, clock=client.clock
+        )
+
+    assert client.calls == [PBP_URLS[0], PBP_URLS[1]]
+    assert raised.value.report.stopped_reason == "rate_limited"
+    assert not cache.exists(PBP_URLS[1])
+
+
+@pytest.mark.unit
+def test_a_draft_play_by_play_manifest_is_never_acquired(tmp_path: Path) -> None:
+    client = FakeSeasonClient()
+    draft = _manifest(page_type="play_by_play", approved=False)
+
+    with pytest.raises(GameSeasonAcquisitionConfigurationError, match="approved"):
+        acquire_game_season_manifest(draft, cache=HtmlCache(tmp_path), client=client)
+
+    assert client.calls == []
+
+
+@pytest.mark.unit
+def test_play_by_play_dry_run_counts_cache_hits_and_misses(tmp_path: Path) -> None:
+    cache = HtmlCache(tmp_path)
+    cache.set(PBP_URLS[0], PAGE)
+    cache.set(URLS[1], PAGE)
+
+    report = build_game_season_dry_run_report(
+        _manifest(page_type="play_by_play", approved=False), cache=cache, settings=_settings()
+    )
+
+    assert report.page_type == "play_by_play"
+    assert report.cache_hits == 1
+    assert report.estimated_fetch_count == 3
+
+
+def _write_pbp_manifest(tmp_path: Path, *, approved: bool = True) -> Path:
+    path = tmp_path / "pbp-manifest.json"
+    raw = _raw_manifest(approved=approved, page_type="play_by_play")
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    return path
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "flags",
+    [[], ["--owner-approved"], ["--execute-approved-manifest"]],
+)
+def test_cli_refuses_a_play_by_play_manifest_without_both_flags(
+    flags: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    created = _forbid_client_creation(monkeypatch)
+    _cli_env(monkeypatch, tmp_path)
+
+    result = CliRunner().invoke(
+        app,
+        ["acquisition", "acquire-game-season", str(_write_pbp_manifest(tmp_path)), *flags],
+    )
+
+    assert result.exit_code == 1
+    assert "Refusing acquisition without --owner-approved and --execute-approved-manifest" in (
+        result.output
+    )
+    assert created == []
+    assert not (tmp_path / "cache").exists()
+
+
+@pytest.mark.unit
+def test_cli_refuses_a_draft_play_by_play_manifest_before_creating_a_client(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    created = _forbid_client_creation(monkeypatch)
+    _cli_env(monkeypatch, tmp_path)
+
+    result = CliRunner().invoke(
+        app, _acquire_args(_write_pbp_manifest(tmp_path, approved=False))
+    )
+
+    assert result.exit_code != 0
+    assert "status must be 'approved'" in _flat(result.output)
+    assert created == []
+
+
+@pytest.mark.unit
+def test_cli_acquires_a_play_by_play_manifest_in_batches_and_stops_on_a_429(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _cli_env(monkeypatch, tmp_path)
+    instances: list[FakeSeasonClient] = []
+    monkeypatch.setattr(
+        "nba_data.cli.main.BasketballReferenceClient", _cli_client_class(instances, [])
+    )
+    # The Stage 2 scope check is tested with a cached season in test_game_season_planning.
+    scope_checks: list[str] = []
+    monkeypatch.setattr(
+        "nba_data.cli.main.verify_play_by_play_manifest_scope",
+        lambda manifest, *, cache: scope_checks.append(manifest.manifest_id),
+    )
+    manifest_path = _write_pbp_manifest(tmp_path)
+
+    dry_run = CliRunner().invoke(app, ["acquisition", "dry-run-game-season", str(manifest_path)])
+    assert dry_run.exit_code == 0, dry_run.output
+    assert json.loads(dry_run.output)["estimated_fetch_count"] == 4
+    assert instances == []
+    assert scope_checks == ["F8-004-test"]
+
+    batch =CliRunner().invoke(app, _acquire_args(manifest_path, "--max-fetches", "3"))
+    assert batch.exit_code == 0, batch.output
+    assert instances[0].calls == list(PBP_URLS[:3])
+    assert json.loads(batch.output)["stopped_reason"] == "max_fetches"
+
+    monkeypatch.setattr(
+        "nba_data.cli.main.BasketballReferenceClient",
+        _cli_client_class(instances, [], rate_limit_on=PBP_URLS[3]),
+    )
+    limited = CliRunner().invoke(app, _acquire_args(manifest_path))
+    assert limited.exit_code == 1
+    assert instances[1].calls == [PBP_URLS[3]]
+    # Once for the dry run, then once per batch.
+    assert scope_checks == ["F8-004-test", "F8-004-test", "F8-004-test"]
+
+
+class _RetryAfterClient(FakeSeasonClient):
+    def fetch(self, url: str, *, force_refresh: bool = False) -> FetchResult:
+        if url == PBP_URLS[1]:
+            self.calls.append(url)
+            self._request_count += 1
+            msg = f"planned rate limit for {url}"
+            raise RateLimitExceededError(msg, retry_after_seconds=120.0)
+        return super().fetch(url, force_refresh=force_refresh)
+
+
+@pytest.mark.unit
+def test_a_429_report_records_the_retry_after_it_asked_for(tmp_path: Path) -> None:
+    client = _RetryAfterClient()
+
+    with pytest.raises(GameSeasonAcquisitionStopped) as raised:
+        acquire_game_season_manifest(
+            _pbp_manifest(), cache=HtmlCache(tmp_path), client=client, clock=client.clock
+        )
+
+    report = raised.value.report.to_dict()
+    entries = report["entries"]
+    assert isinstance(entries, list)
+    assert report["stopped_reason"] == "rate_limited"
+    assert report["retry_after_seconds"] == 120.0
+    assert entries[-1]["retry_after_seconds"] == 120.0
+    assert entries[0]["retry_after_seconds"] is None
+
+
+@pytest.mark.unit
+def test_a_completed_report_has_no_retry_after(tmp_path: Path) -> None:
+    client = FakeSeasonClient()
+
+    report = acquire_game_season_manifest(
+        _pbp_manifest(), cache=HtmlCache(tmp_path), client=client, clock=client.clock
+    )
+
+    assert report.to_dict()["retry_after_seconds"] is None
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("page_type", ["box_score", "play_by_play"])
+def test_cli_refuses_to_overwrite_an_earlier_batch_report(
+    page_type: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    created = _forbid_client_creation(monkeypatch)
+    _cli_env(monkeypatch, tmp_path)
+    manifest_path = _write_manifest(tmp_path, page_type=page_type)
+    earlier = tmp_path / "reports" / "batch-1.json"
+    earlier.parent.mkdir()
+    earlier.write_text('{"stopped_reason": "rate_limited"}', encoding="utf-8")
+
+    result = CliRunner().invoke(app, _acquire_args(manifest_path, "--output", str(earlier)))
+
+    assert result.exit_code == 2
+    assert "already exists" in _flat(result.output)
+    assert earlier.read_text(encoding="utf-8") == '{"stopped_reason": "rate_limited"}'
+    assert created == []
+
+
+@pytest.mark.unit
+def test_cli_refuses_an_output_whose_parent_is_a_file_before_any_client(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    created = _forbid_client_creation(monkeypatch)
+    _cli_env(monkeypatch, tmp_path)
+    manifest_path = _write_manifest(tmp_path)
+    blocker = tmp_path / "reports"
+    blocker.write_text("not a folder", encoding="utf-8")
+
+    result = CliRunner().invoke(
+        app, _acquire_args(manifest_path, "--output", str(blocker / "batch-1.json"))
+    )
+
+    assert result.exit_code == 2
+    assert "cannot create the report file" in _flat(result.output)
+    assert created == []
+
+
+@pytest.mark.unit
+def test_cli_never_overwrites_a_report_created_after_the_first_existence_check(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    created = _forbid_client_creation(monkeypatch)
+    _cli_env(monkeypatch, tmp_path)
+    manifest_path = _write_manifest(tmp_path)
+    output = tmp_path / "reports" / "batch-1.json"
+
+    def _race(*args: object, **kwargs: object) -> None:
+        # Another batch claims the same path between the first check and the client.
+        output.parent.mkdir(exist_ok=True)
+        output.write_text('{"owner": "another batch"}', encoding="utf-8")
+
+    monkeypatch.setattr("nba_data.cli.main.validate_settings_within_season_manifest_policy", _race)
+
+    result = CliRunner().invoke(app, _acquire_args(manifest_path, "--output", str(output)))
+
+    assert result.exit_code == 2
+    assert "already exists" in _flat(result.output)
+    assert output.read_text(encoding="utf-8") == '{"owner": "another batch"}'
+    assert created == []
+
+
+@pytest.mark.unit
+def test_cli_reserves_the_report_before_the_first_request(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _cli_env(monkeypatch, tmp_path)
+    output = tmp_path / "reports" / "batch-1.json"
+    seen_at_creation: list[str] = []
+    instances: list[FakeSeasonClient] = []
+    client_class = _cli_client_class(instances, [])
+
+    def _client(*args: object, **kwargs: object) -> object:
+        seen_at_creation.append(output.read_text(encoding="utf-8"))
+        return client_class(*args, **kwargs)
+
+    monkeypatch.setattr("nba_data.cli.main.BasketballReferenceClient", _client)
+
+    result = CliRunner().invoke(
+        app, _acquire_args(_write_manifest(tmp_path), "--output", str(output))
+    )
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(seen_at_creation[0]) == {"report_status": "reserved", "completed": False}
+    written = json.loads(output.read_text(encoding="utf-8"))
+    assert written["completed"] is True
+    assert "report_status" not in written
+
+
+@pytest.mark.unit
+def test_a_failed_report_publish_leaves_the_reservation_readable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _cli_env(monkeypatch, tmp_path)
+    instances: list[FakeSeasonClient] = []
+    monkeypatch.setattr(
+        "nba_data.cli.main.BasketballReferenceClient", _cli_client_class(instances, [])
+    )
+
+    def _disk_full(fd: int) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("nba_data.cli.main.os.fsync", _disk_full)
+    output = tmp_path / "reports" / "batch-1.json"
+
+    result = CliRunner().invoke(
+        app, _acquire_args(_write_manifest(tmp_path), "--output", str(output))
+    )
+
+    assert result.exit_code == 1
+    assert instances[0].calls, "the batch made requests before the publish failed"
+    assert json.loads(output.read_text(encoding="utf-8")) == {
+        "report_status": "reserved",
+        "completed": False,
+    }
+    assert "could not publish the report" in _flat(result.output)
+    assert '"completed": true' in result.output
+    assert sorted(path.name for path in output.parent.iterdir()) == ["batch-1.json"]

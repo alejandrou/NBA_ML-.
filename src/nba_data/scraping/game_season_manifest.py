@@ -1,8 +1,8 @@
 """The manifest contract for the Stage 2 per-season game acquisition (F8-004).
 
 A season manifest lists one season's Basketball Reference URLs of one page
-type — league schedule pages or box scores — and records the owner's approval
-of exactly those URLs. It is part of the live-scraping approval interlock: the
+type — league schedule pages, box scores, or play-by-play pages (F8-041) — and
+records the owner's approval of exactly those URLs. It is part of the live-scraping approval interlock: the
 `acquire-game-season` command runs only an approved manifest, and only with
 `--owner-approved` and `--execute-approved-manifest`.
 
@@ -31,11 +31,12 @@ from nba_data.scraping.game_pilot_manifest import (
     MONTHS,
     PAGE_TYPE_BOX_SCORE,
     PAGE_TYPE_LEAGUE_SCHEDULE,
+    PAGE_TYPE_PLAY_BY_PLAY,
     GamePilotManifestError,
     parse_game_id,
 )
 
-SEASON_PAGE_TYPES = (PAGE_TYPE_LEAGUE_SCHEDULE, PAGE_TYPE_BOX_SCORE)
+SEASON_PAGE_TYPES = (PAGE_TYPE_LEAGUE_SCHEDULE, PAGE_TYPE_BOX_SCORE, PAGE_TYPE_PLAY_BY_PLAY)
 STAGE_2_SEASON_END_YEARS = tuple(range(2015, 2027))
 """2014-15 to 2025-26: the seasons Stage 2 acquires (`docs/ml/PREDICTOR_PLAN.md`)."""
 
@@ -267,8 +268,9 @@ def _validate_entries(
             )
         else:
             entries.append(
-                _box_score_entry(
+                _game_entry(
                     raw_entry,
+                    page_type=page_type,
                     path=path,
                     url=url,
                     season_end_year=season_end_year,
@@ -328,18 +330,28 @@ def is_schedule_month(month: str) -> bool:
     return name in MONTHS and (not year or (len(year) == 4 and year.isdigit()))
 
 
-def _box_score_entry(
+_GAME_PAGE_PATHS = {
+    PAGE_TYPE_BOX_SCORE: "/boxscores/{game_id}.html",
+    PAGE_TYPE_PLAY_BY_PLAY: "/boxscores/pbp/{game_id}.html",
+}
+
+
+def _game_entry(
     raw_entry: Mapping[str, Any],
     *,
+    page_type: str,
     path: str,
     url: str,
     season_end_year: int,
     reason: str,
     context: str,
 ) -> GameSeasonManifestEntry:
+    """A box score or play-by-play entry: one game of the manifest's season."""
+
     game_id = _require_non_empty_str(raw_entry, "game_id", context)
-    if path != f"/boxscores/{game_id}.html" or GAME_ID_RE.fullmatch(game_id) is None:
-        msg = f"{context}.url must be the Basketball Reference box_score URL of its game_id"
+    expected_path = _GAME_PAGE_PATHS[page_type].format(game_id=game_id)
+    if path != expected_path or GAME_ID_RE.fullmatch(game_id) is None:
+        msg = f"{context}.url must be the Basketball Reference {page_type} URL of its game_id"
         raise GameSeasonManifestError(msg)
 
     try:
@@ -361,7 +373,7 @@ def _box_score_entry(
         raise GameSeasonManifestError(msg)
 
     return GameSeasonManifestEntry(
-        page_type=PAGE_TYPE_BOX_SCORE,
+        page_type=page_type,
         url=url,
         season_end_year=season_end_year,
         reason=reason,

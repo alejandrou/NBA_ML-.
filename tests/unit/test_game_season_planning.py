@@ -3,25 +3,37 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from pathlib import Path
+from typing import Any
 
 import pytest
+from typer.testing import CliRunner
 
+from nba_data.cli.main import app
+from nba_data.config.settings import get_settings
 from nba_data.scraping.cache import HtmlCache
-from nba_data.scraping.game_pilot_manifest import box_score_url, league_schedule_url
+from nba_data.scraping.game_pilot_manifest import (
+    box_score_url,
+    league_schedule_url,
+    play_by_play_url,
+)
 from nba_data.scraping.game_season_manifest import (
     GameSeasonManifestError,
     validate_game_season_manifest,
 )
 from nba_data.scraping.game_season_planning import (
     DRAFT_KIND_BOX_SCORES,
+    DRAFT_KIND_PLAY_BY_PLAY,
     DRAFT_KIND_SCHEDULE_MONTHS,
     DRAFT_KIND_SEASON_PAGE,
     EXPECTED_SELECTED_GAMES,
     GameSeasonPlanningError,
     default_draft_path,
     plan_game_box_scores,
+    plan_game_play_by_play,
     plan_game_schedules,
+    verify_play_by_play_manifest_scope,
     write_draft_manifest,
 )
 
@@ -373,3 +385,280 @@ def test_default_drafts_live_under_reports() -> None:
     assert default_draft_path(2024, DRAFT_KIND_BOX_SCORES) == Path(
         "reports/game-season/NBA_2024_box-scores.draft.json"
     )
+
+
+_SELECTED_2024 = ["202310240DEN", "202310250NYK", "202312070MIL", "202312090LAL", "202404140IND"]
+
+
+def _cache_box_scores(cache: HtmlCache, game_ids: list[str]) -> None:
+    for game_id in game_ids:
+        cache.set(box_score_url(game_id), f"<html><body>{game_id}</body></html>")
+
+
+@pytest.mark.unit
+def test_play_by_play_plans_one_page_per_selected_game(tmp_path: Path) -> None:
+    cache = HtmlCache(tmp_path)
+    _cache_season(cache, 2024, _play_in_season())
+    _cache_box_scores(cache, _SELECTED_2024)
+    cache.set(play_by_play_url("202310240DEN"), "<html><body>pbp</body></html>")
+
+    plan = plan_game_play_by_play(
+        2024, cache=cache, planned_at=PLANNED_AT, expected_counts={2024: 5}
+    )
+
+    assert plan.kind == DRAFT_KIND_PLAY_BY_PLAY
+    assert _game_ids(plan.manifest) == _SELECTED_2024
+    entries = plan.manifest["entries"]
+    assert [entry["url"] for entry in entries] == [play_by_play_url(g) for g in _SELECTED_2024]
+    assert {entry["page_type"] for entry in entries} == {"play_by_play"}
+    assert "LAL at DEN" in entries[0]["reason"]
+    assert plan.manifest["scope"] == {
+        "season_end_year": 2024,
+        "page_type": "play_by_play",
+        "max_urls": 5,
+    }
+    assert str(plan.manifest["manifest_id"]).startswith("F8-041-NBA_2024-play-by-play-draft-")
+    assert plan.summary["selected_games"] == 5
+    assert plan.summary["cached_pages"] == 1
+
+    draft = validate_game_season_manifest(plan.manifest, require_approval=False)
+    assert draft.page_type == "play_by_play"
+    with pytest.raises(GameSeasonManifestError, match="status must be 'approved'"):
+        validate_game_season_manifest(plan.manifest, require_approval=True)
+
+
+@pytest.mark.unit
+def test_play_by_play_planning_stops_when_a_selected_box_score_is_not_cached(
+    tmp_path: Path,
+) -> None:
+    cache = HtmlCache(tmp_path / "cache")
+    _cache_season(cache, 2024, _play_in_season())
+    _cache_box_scores(cache, [g for g in _SELECTED_2024 if g != "202312090LAL"])
+
+    with pytest.raises(GameSeasonPlanningError, match="1 of the 5 selected box scores") as exc:
+        plan_game_play_by_play(2024, cache=cache, planned_at=PLANNED_AT, expected_counts={2024: 5})
+
+    assert box_score_url("202312090LAL") in str(exc.value)
+    assert not (tmp_path / "reports").exists()
+
+
+@pytest.mark.unit
+def test_play_by_play_planning_needs_the_cached_schedule(tmp_path: Path) -> None:
+    with pytest.raises(GameSeasonPlanningError, match="is not cached"):
+        plan_game_play_by_play(2024, cache=HtmlCache(tmp_path), planned_at=PLANNED_AT)
+
+
+@pytest.mark.unit
+def test_play_by_play_drafts_have_their_own_default_path() -> None:
+    assert default_draft_path(2026, DRAFT_KIND_PLAY_BY_PLAY) == Path(
+        "reports/game-season/NBA_2026_play-by-play.draft.json"
+    )
+
+
+@pytest.mark.unit
+def test_cli_plans_play_by_play_from_the_cache_and_never_overwrites(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    created: list[object] = []
+    monkeypatch.setattr(
+        "nba_data.cli.main.BasketballReferenceClient",
+        lambda *args, **kwargs: created.append(args),
+    )
+    monkeypatch.setattr(
+        "nba_data.cli.main.plan_game_play_by_play",
+        partial(plan_game_play_by_play, expected_counts={2024: 5}),
+    )
+    monkeypatch.setenv("SCRAPER_CACHE_DIR", str(tmp_path / "cache"))
+    get_settings.cache_clear()
+    cache = HtmlCache(tmp_path / "cache")
+    _cache_season(cache, 2024, _play_in_season())
+    draft = tmp_path / "reports" / "pbp.json"
+    args = ["acquisition", "plan-game-play-by-play", "--season", "2024", "--output", str(draft)]
+
+    try:
+        missing = CliRunner().invoke(app, args)
+        assert missing.exit_code != 0
+        assert not draft.exists()
+
+        _cache_box_scores(cache, _SELECTED_2024)
+        result = CliRunner().invoke(app, args)
+        assert result.exit_code == 0, result.output
+        written = json.loads(draft.read_text(encoding="utf-8"))
+        assert written["status"] == "draft"
+        assert written["approved_by_owner"] is False
+        assert written["scope"]["page_type"] == "play_by_play"
+        assert [entry["game_id"] for entry in written["entries"]] == _SELECTED_2024
+
+        draft.write_text('{"edited": true}', encoding="utf-8")
+        again = CliRunner().invoke(app, args)
+        assert again.exit_code != 0
+        assert json.loads(draft.read_text(encoding="utf-8")) == {"edited": True}
+        assert created == []
+    finally:
+        get_settings.cache_clear()
+
+
+def _planned_play_by_play(cache: HtmlCache) -> dict[str, Any]:
+    _cache_season(cache, 2024, _play_in_season())
+    _cache_box_scores(cache, _SELECTED_2024)
+    plan = plan_game_play_by_play(
+        2024, cache=cache, planned_at=PLANNED_AT, expected_counts={2024: 5}
+    )
+    return json.loads(json.dumps(plan.manifest))
+
+
+def _with_next_season_game(raw: dict[str, Any]) -> dict[str, Any]:
+    """Add 2024-25's opener: its date is inside the overlapping 2024 window."""
+
+    game_id = "202410220BOS"
+    raw["entries"].append(
+        {
+            "page_type": "play_by_play",
+            "url": play_by_play_url(game_id),
+            "season_end_year": 2024,
+            "game_id": game_id,
+            "month": None,
+            "reason": "A 2024-25 game slipped into the 2023-24 manifest.",
+        }
+    )
+    raw["scope"]["max_urls"] = len(raw["entries"])
+    return raw
+
+
+_verify_2024 = partial(verify_play_by_play_manifest_scope, expected_counts={2024: 5})
+
+
+@pytest.mark.unit
+def test_the_scope_check_accepts_the_planned_play_by_play_manifest(tmp_path: Path) -> None:
+    cache = HtmlCache(tmp_path)
+    raw = _planned_play_by_play(cache)
+
+    _verify_2024(validate_game_season_manifest(raw, require_approval=False), cache=cache)
+
+
+@pytest.mark.unit
+def test_the_scope_check_refuses_a_game_of_the_next_season(tmp_path: Path) -> None:
+    cache = HtmlCache(tmp_path)
+    raw = _with_next_season_game(_planned_play_by_play(cache))
+    # The manifest's own date window lets it through; the Stage 2 selection does not.
+    manifest = validate_game_season_manifest(raw, require_approval=False)
+
+    with pytest.raises(GameSeasonPlanningError, match=r"1 not selected \(202410220BOS\)"):
+        _verify_2024(manifest, cache=cache)
+
+
+@pytest.mark.unit
+def test_the_scope_check_refuses_a_manifest_missing_a_selected_game(tmp_path: Path) -> None:
+    cache = HtmlCache(tmp_path)
+    raw = _planned_play_by_play(cache)
+    raw["entries"] = [e for e in raw["entries"] if e["game_id"] != "202312090LAL"]
+    manifest = validate_game_season_manifest(raw, require_approval=False)
+
+    with pytest.raises(GameSeasonPlanningError, match=r"1 missing \(202312090LAL\)"):
+        _verify_2024(manifest, cache=cache)
+
+
+@pytest.mark.unit
+def test_the_scope_check_refuses_when_a_box_score_is_no_longer_cached(tmp_path: Path) -> None:
+    cache = HtmlCache(tmp_path)
+    manifest = validate_game_season_manifest(
+        _planned_play_by_play(cache), require_approval=False
+    )
+    cache.path_for_url(box_score_url("202312070MIL")).unlink()
+
+    with pytest.raises(GameSeasonPlanningError, match="1 of the 5 selected box scores") as exc:
+        _verify_2024(manifest, cache=cache)
+    assert box_score_url("202312070MIL") in str(exc.value)
+
+
+@pytest.mark.unit
+def test_the_scope_check_refuses_a_box_score_manifest(tmp_path: Path) -> None:
+    cache = HtmlCache(tmp_path)
+    _cache_season(cache, 2024, _play_in_season())
+    plan = plan_game_box_scores(
+        2024, cache=cache, planned_at=PLANNED_AT, expected_counts={2024: 5}
+    )
+    manifest = validate_game_season_manifest(plan.manifest, require_approval=False)
+
+    with pytest.raises(GameSeasonPlanningError, match="not play_by_play"):
+        _verify_2024(manifest, cache=cache)
+
+
+class _NoNetworkClient:
+    """Stands in for the HTTP client; any fetch fails the test."""
+
+    created: list[object] = []
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        type(self).created.append(self)
+
+    request_count = 0
+
+    def __enter__(self) -> _NoNetworkClient:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def fetch(self, url: str, *, force_refresh: bool = False) -> object:
+        raise AssertionError(f"unexpected fetch of {url}")
+
+
+def _approve(raw: dict[str, Any]) -> dict[str, Any]:
+    raw.update(
+        status="approved",
+        approved_by_owner=True,
+        approved_at="2026-11-29T12:00:00+00:00",
+        approval_basis="Test fixture approval.",
+    )
+    return raw
+
+
+@pytest.mark.unit
+def test_cli_refuses_a_play_by_play_manifest_outside_the_selection_before_any_client(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _NoNetworkClient.created = []
+    monkeypatch.setattr("nba_data.cli.main.BasketballReferenceClient", _NoNetworkClient)
+    monkeypatch.setattr("nba_data.cli.main.verify_play_by_play_manifest_scope", _verify_2024)
+    monkeypatch.setenv("SCRAPER_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("SCRAPER_MAX_REQUESTS_PER_MINUTE", "10")
+    monkeypatch.setenv("SCRAPER_USER_AGENT", "nba-data-tests/0.1 contact:tests@nba-data.invalid")
+    get_settings.cache_clear()
+    cache = HtmlCache(tmp_path / "cache")
+    exact = _approve(_planned_play_by_play(cache))
+    for entry in exact["entries"]:
+        cache.set(entry["url"], (FIXTURES / "play_by_play_202008170DEN_trimmed.html").read_text(
+            encoding="utf-8"
+        ))
+    widened = _with_next_season_game(json.loads(json.dumps(exact)))
+    args = ["acquisition", "acquire-game-season", "--owner-approved", "--execute-approved-manifest"]
+
+    try:
+        widened_path = tmp_path / "widened.json"
+        widened_path.write_text(json.dumps(widened), encoding="utf-8")
+        refused = CliRunner().invoke(app, [*args, str(widened_path)])
+        assert refused.exit_code == 2
+        assert "202410220BOS" in refused.output
+        assert _NoNetworkClient.created == []
+
+        exact_path = tmp_path / "exact.json"
+        exact_path.write_text(json.dumps(exact), encoding="utf-8")
+        accepted = CliRunner().invoke(app, [*args, str(exact_path)])
+        assert accepted.exit_code == 0, accepted.output
+        report = json.loads(accepted.output)
+        assert report["completed"] is True
+        assert report["live_request_count"] == 0
+
+        dry_run = ["acquisition", "dry-run-game-season"]
+        refused_dry_run = CliRunner().invoke(app, [*dry_run, str(widened_path)])
+        assert refused_dry_run.exit_code == 2
+        assert "202410220BOS" in refused_dry_run.output
+        accepted_dry_run = CliRunner().invoke(app, [*dry_run, str(exact_path)])
+        assert accepted_dry_run.exit_code == 0, accepted_dry_run.output
+        assert json.loads(accepted_dry_run.output)["estimated_fetch_count"] == 0
+        assert _NoNetworkClient.created == [_NoNetworkClient.created[0]]
+    finally:
+        get_settings.cache_clear()

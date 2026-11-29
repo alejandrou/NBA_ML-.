@@ -134,6 +134,7 @@ class GameSeasonAcquisitionEntryResult:
     compressed_bytes: int | None = None
     elapsed_seconds: float | None = None
     error_details: str | None = None
+    retry_after_seconds: float | None = None
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -151,6 +152,7 @@ class GameSeasonAcquisitionEntryResult:
             "compressed_bytes": self.compressed_bytes,
             "elapsed_seconds": self.elapsed_seconds,
             "error_details": self.error_details,
+            "retry_after_seconds": self.retry_after_seconds,
         }
 
 
@@ -174,6 +176,7 @@ class GameSeasonAcquisitionReport:
     completed: bool
     stopped_reason: str | None
     stopped_at_entry: int | None
+    retry_after_seconds: float | None
     entries: tuple[GameSeasonAcquisitionEntryResult, ...]
 
     def to_dict(self) -> dict[str, object]:
@@ -196,6 +199,7 @@ class GameSeasonAcquisitionReport:
             "completed": self.completed,
             "stopped_reason": self.stopped_reason,
             "stopped_at_entry": self.stopped_at_entry,
+            "retry_after_seconds": self.retry_after_seconds,
             "entries": [entry.to_dict() for entry in self.entries],
         }
 
@@ -353,6 +357,7 @@ def acquire_game_season_manifest(
                     requests=client.request_count - requests_before,
                     elapsed_seconds=clock() - fetch_started_at,
                     error_details=str(exc),
+                    retry_after_seconds=exc.retry_after_seconds,
                 )
             )
             report = _build_report(
@@ -458,6 +463,7 @@ def _stopped_result(
     requests: int,
     elapsed_seconds: float,
     error_details: str,
+    retry_after_seconds: float | None = None,
 ) -> GameSeasonAcquisitionEntryResult:
     return GameSeasonAcquisitionEntryResult(
         index=index,
@@ -470,6 +476,7 @@ def _stopped_result(
         requests=requests,
         elapsed_seconds=round(elapsed_seconds, 3),
         error_details=error_details,
+        retry_after_seconds=retry_after_seconds,
     )
 
 
@@ -504,6 +511,11 @@ def _build_report(
         completed=stopped_reason is None,
         stopped_reason=stopped_reason,
         stopped_at_entry=stopped_at_entry,
+        # The wait the 429 asked for, so the next operator knows when to resume.
+        retry_after_seconds=next(
+            (r.retry_after_seconds for r in results if r.retry_after_seconds is not None),
+            None,
+        ),
         entries=tuple(results),
     )
 

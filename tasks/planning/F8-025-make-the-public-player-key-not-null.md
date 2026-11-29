@@ -7,7 +7,7 @@ areas:
   - database-schema
   - api
   - testing
-priority: 60
+priority: 85
 depends_on:
   - F8-024
 read:
@@ -45,9 +45,8 @@ public player key, becomes `NOT NULL` in the database and in the model.
 
 # Human decisions or resources
 
-- [ ] Keep the API's `is_not(None)` filters as defence in depth, or remove them
-      once the column cannot be NULL? Recommended: remove them and the NULL-id
-      fixtures; the database guarantees it.
+- [x] **Filters** (owner, 2026-11-29): remove the API's `is_not(None)` filters
+      and the NULL-id fixtures; the database guarantees it.
 
 # Acceptance criteria
 

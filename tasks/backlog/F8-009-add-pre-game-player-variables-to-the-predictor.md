@@ -7,7 +7,7 @@ areas:
   - database-read
   - testing
   - documentation
-priority: 80
+priority: 90
 depends_on:
   - F8-007
 read:
@@ -36,7 +36,7 @@ critical_actions:
 Stage 4, step one: add pre-game player variables built from the per-game lines
 F8-006 acquired and F8-018 loads into `nba` — expected rotation and minutes,
 and individual form weighted by expected minutes — and measure on the same games whether they beat the team
-model. A go starts play-by-play (F8-015); a no-go hands that decision to F8-019.
+model. The result picks the incumbent that play-by-play features face (F8-015).
 
 # Evidence and current state
 
@@ -68,13 +68,13 @@ model. A go starts play-by-play (F8-015); a no-go hands that decision to F8-019.
 - [x] **Comparison**: the selected team model's family, refitted with the new
       feature set, against the team model on 2025 by F8-007's selection rule.
       The 2026 test season is scored once for the record.
-- [x] **Go/no-go for play-by-play** (decided 2026-10-18, revised 2026-11-06
-      before any result): F8-015 starts if the player feature set is selected
-      over the team set on 2025 (its 95 % block-bootstrap interval of the
-      log-loss difference lies entirely below 0), and F8-019 is deleted unrun.
-      Otherwise F8-019 takes a second look, because this card measures
-      box-score variables, not what play-by-play adds. Stage 4 stops only if
-      that is also a no-go.
+- [x] **Selection rule** (decided 2026-10-18): the player feature set is
+      selected over the team set if its 95 % block-bootstrap interval of the
+      log-loss difference on 2025 lies entirely below 0. **Revised 2026-11-16
+      and 2026-11-29 by the owner:** play-by-play is acquired and loaded into
+      `nba` regardless (F8-041 to F8-045) and F8-019 is deleted, so this result
+      only fixes F8-015's incumbent: `team-player-pregame-v1` if selected,
+      otherwise `team-pregame-v1`.
 - [x] **The served model does not change here.** Promoting the player model to
       `ml.model_versions` is a later card, after F8-010 exists.
 - [x] **Injuries stay out**: designed in the plan, not part of Stage 4.
@@ -90,7 +90,7 @@ model. A go starts play-by-play (F8-015); a no-go hands that decision to F8-019.
   player with only inactive lines has expected minutes 0; a rotation with fewer
   than 8 players; a team's first game (`None`, not `0`).
 - The report compares both feature sets on identical game ids and states the
-  outcome by the rule above: F8-015 starts, or F8-019 is next.
+  outcome by the rule above and the incumbent it gives F8-015.
   `TEAM_PREDICTOR_EVALUATION.md` and `PREDICTOR_PLAN.md` Stage 4 record it,
   dated.
 
@@ -102,7 +102,7 @@ feature-set option), `tests/unit/test_player_*.py`,
 
 # Out of scope
 
-Play-by-play (F8-015). Quarter boxes (F8-019). Availability and injuries.
+Play-by-play (F8-015, F8-041 to F8-045). Availability and injuries.
 Promoting a model to serving. Any table or revision.
 
 # Impact
@@ -118,8 +118,8 @@ Promoting a model to serving. Any table or revision.
 
 - Reuse F8-011's history ordering and windows; keep player and team features
   in separate modules so `team-pregame-v1` stays byte-identical.
-- Keep expected minutes and the rotation callable on their own: F8-019 reuses
-  them for its impact feature.
+- Keep expected minutes and the rotation callable on their own: F8-015's
+  impact features may reuse them.
 
 # Durable knowledge updates
 

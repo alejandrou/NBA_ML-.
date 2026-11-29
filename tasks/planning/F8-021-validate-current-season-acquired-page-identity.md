@@ -7,7 +7,7 @@ areas:
   - scraping
   - data-quality
   - testing
-priority: 86
+priority: 48
 depends_on:
   - F8-013
 read:

@@ -282,6 +282,12 @@ mixed in one reconstruction.
 only if the evaluation keeps play-by-play features (`F8-015`). The measurement
 runs from the cached pages, so no migration comes before the result.
 
+**Revised 2026-11-16 (owner):** play-by-play is a data product. The three
+`stats.play_by_play_*` tables are built and loaded into `nba` for 2014–15 to
+2025–26 whatever the evaluation finds, with period-start lineups and a
+reconciliation status per game (`F8-044`, decided 2026-11-29); only the
+`features.*` tables stay conditional on it (`F8-015`).
+
 ### Derived data and models
 
 | Proposed table | Content |
@@ -397,7 +403,7 @@ five seasons, selected over Elo and boosting by that rule. Test log loss 0.6012
 against the home-rate baseline's 0.6874, so Stage 5 goes ahead. Details in
 `docs/ml/TEAM_PREDICTOR_EVALUATION.md`.
 
-### Stage 4 — players and play-by-play (`F8-009`, `F8-019`, `F8-015`)
+### Stage 4 — players and play-by-play (`F8-009`, `F8-041` to `F8-045`, `F8-015`)
 
 Add pre-game rotation and individual variables first, then play-by-play:
 possessions, team profiles, regularized impact. Compare team → team + players →
@@ -431,6 +437,21 @@ training row and is never acquired) → reconciliation of every acquired game �
 lineup-free features, evaluated → regularized impact, evaluated → schema and
 loader, only if features are kept. Each step faces the incumbent by the Stage 3
 rule, with the incumbent's family, window, and regularization unchanged.
+
+**Revised 2026-11-16 (owner):** acquisition and loading no longer wait on a go.
+All seasons from 2014–15 to 2025–26 are acquired (about 14,440 pages, 25 hours),
+newest first; reconstruction and reconciliation run on every game, and the
+events go into `stats` with each game's reconciliation status.
+
+**Revised 2026-11-29 (owner):** `F8-015` is split. The data part is `F8-041`
+(acquisition gate) → `F8-042` (acquisition, one season per batch) → `F8-043`
+(period-start lineups, event classes, reconciliation) → `F8-044` (revision
+`0014`: `stats.play_by_play_feeds`, `_events`, `_participants`,
+`_period_lineups`, with each game's reconciliation status) → `F8-045` (load into
+`nba`, gate measured on every game). `F8-019` is deleted unrun: with
+play-by-play loaded, `F8-015`'s evaluation covers it. `F8-015` keeps only the
+model part, after `F8-009` fixes its incumbent (`team-player-pregame-v1` if
+selected, otherwise `team-pregame-v1`).
 
 ### Stage 5 — local query (`F6-020`, `F8-010`, `F6-021`, `F7-005`; current-season data in `F8-012` to `F8-014` and `F8-008`)
 

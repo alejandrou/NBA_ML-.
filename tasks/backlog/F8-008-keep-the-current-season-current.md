@@ -6,7 +6,7 @@ areas:
   - scraping
   - data-quality
   - documentation
-priority: 87
+priority: 49
 depends_on:
   - F8-013
   - F8-014

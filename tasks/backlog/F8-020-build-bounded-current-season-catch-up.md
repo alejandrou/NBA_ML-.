@@ -6,7 +6,7 @@ areas:
   - scraping
   - testing
   - documentation
-priority: 88
+priority: 50
 depends_on:
   - F8-013
 read:

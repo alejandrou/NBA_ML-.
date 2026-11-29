@@ -1,5 +1,7 @@
 import json
+import os
 import re
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
@@ -55,6 +57,7 @@ from nba_data.scraping.game_pilot_acquisition import (
     validate_settings_within_manifest_policy,
 )
 from nba_data.scraping.game_pilot_manifest import (
+    PAGE_TYPE_PLAY_BY_PLAY,
     GamePilotManifestError,
     load_game_pilot_manifest,
 )
@@ -77,7 +80,9 @@ from nba_data.scraping.game_season_planning import (
     GameSeasonPlanningError,
     default_draft_path,
     plan_game_box_scores,
+    plan_game_play_by_play,
     plan_game_schedules,
+    verify_play_by_play_manifest_scope,
     write_draft_manifest,
 )
 from nba_data.scraping.load_journal import LoadJournal, open_load_journal
@@ -131,6 +136,10 @@ from nba_data.validation.official_stats import (
 )
 from nba_data.validation.offline_database import (
     validate_offline_database as run_offline_database_validation,
+)
+from nba_data.validation.play_by_play_cache import (
+    PlayByPlayCacheCheckError,
+    check_play_by_play_cache,
 )
 from nba_data.validation.stats_coverage import (
     build_stats_coverage_artifact,
@@ -946,6 +955,31 @@ def validate_game_pilot(
         raise typer.Exit(code=1)
 
 
+_PLAY_BY_PLAY_CACHE_OUTPUT_OPTION = typer.Option(
+    None, "--output", help="File for the JSON report."
+)
+
+
+@validation_app.command("play-by-play-cache")
+def validate_play_by_play_cache(
+    manifest_path: Path,
+    output: Path | None = _PLAY_BY_PLAY_CACHE_OUTPUT_OPTION,
+) -> None:
+    """Parse every cached page of a play-by-play season manifest; offline, never fetches."""
+
+    try:
+        manifest = load_game_season_manifest(manifest_path, require_approval=False)
+        report = check_play_by_play_cache(
+            manifest, cache=HtmlCache(get_settings().scraper_cache_dir)
+        )
+    except (GameSeasonManifestError, PlayByPlayCacheCheckError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+
+    _print_and_optionally_write_json(report.to_dict(), output)
+    if not report.passed:
+        raise typer.Exit(code=1)
+
+
 @ml_app.command("evaluate")
 def ml_evaluate(
     output: Path = _ML_OUTPUT_OPTION,
@@ -1405,6 +1439,28 @@ def acquisition_plan_game_box_scores(
     _write_game_season_draft(plan, season, output)
 
 
+@acquisition_app.command("plan-game-play-by-play")
+def acquisition_plan_game_play_by_play(
+    season: int = _GAME_SEASON_OPTION,
+    output: Path | None = _GAME_SEASON_DRAFT_OUTPUT_OPTION,
+) -> None:
+    """Write a draft manifest of the play-by-play pages of one season's selected games.
+
+    Reads the cache only, and refuses while any selected game's box score is not cached.
+    """
+
+    settings = get_settings()
+    try:
+        plan = plan_game_play_by_play(
+            season,
+            cache=HtmlCache(settings.scraper_cache_dir),
+            planned_at=datetime.now(UTC),
+        )
+    except (GameSeasonPlanningError, GameSeasonManifestError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    _write_game_season_draft(plan, season, output)
+
+
 @acquisition_app.command("dry-run-game-season")
 def acquisition_dry_run_game_season(
     manifest_path: Path,
@@ -1413,12 +1469,16 @@ def acquisition_dry_run_game_season(
     """Plan a draft or approved Stage 2 season manifest without downloading anything."""
 
     settings = get_settings()
+    cache = HtmlCache(settings.scraper_cache_dir)
     try:
         manifest = load_game_season_manifest(manifest_path, require_approval=False)
-    except GameSeasonManifestError as exc:
+        if manifest.page_type == PAGE_TYPE_PLAY_BY_PLAY:
+            # The same scope check the live command runs, so a manifest that
+            # strays from the Stage 2 selection fails before anyone approves it.
+            verify_play_by_play_manifest_scope(manifest, cache=cache)
+    except (GameSeasonManifestError, GameSeasonPlanningError) as exc:
         raise typer.BadParameter(str(exc)) from exc
 
-    cache = HtmlCache(settings.scraper_cache_dir)
     report = build_game_season_dry_run_report(manifest, cache=cache, settings=settings)
     _print_and_optionally_write_json(report.to_dict(), output)
 
@@ -1452,16 +1512,29 @@ def acquisition_acquire_game_season(
         raise typer.Exit(code=1)
 
     settings = get_settings()
+    cache = HtmlCache(settings.scraper_cache_dir)
     try:
+        if output is not None and output.exists():
+            # Each batch keeps its own report: counts, timings, and failures.
+            msg = f"{output} already exists; give each batch its own --output"
+            raise GameSeasonAcquisitionConfigurationError(msg)
         validate_game_season_acquisition_settings(settings)
         manifest = load_game_season_manifest(manifest_path, require_approval=True)
         validate_settings_within_season_manifest_policy(settings, manifest)
-    except (GameSeasonAcquisitionConfigurationError, GameSeasonManifestError) as exc:
+        if manifest.page_type == PAGE_TYPE_PLAY_BY_PLAY:
+            verify_play_by_play_manifest_scope(manifest, cache=cache)
+        # Claim the report file before any request, so a batch never fetches
+        # pages and then has nowhere to record them.
+        _reserve_report_output(output)
+    except (
+        GameSeasonAcquisitionConfigurationError,
+        GameSeasonManifestError,
+        GameSeasonPlanningError,
+    ) as exc:
         # Keep validation diagnostics intact in logs and redirected stderr.
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
 
-    cache = HtmlCache(settings.scraper_cache_dir)
     try:
         with BasketballReferenceClient(
             settings, max_429_retries=0, max_requests=max_fetches, follow_redirects=False
@@ -1470,10 +1543,10 @@ def acquisition_acquire_game_season(
                 manifest, cache=cache, client=client, max_fetches=max_fetches
             )
     except GameSeasonAcquisitionStopped as exc:
-        _print_and_optionally_write_json(exc.report.to_dict(), output)
+        _publish_reserved_report(exc.report.to_dict(), output)
         raise typer.Exit(code=1) from exc
 
-    _print_and_optionally_write_json(report.to_dict(), output)
+    _publish_reserved_report(report.to_dict(), output)
 
 
 _AS_OF_OPTION = typer.Option(
@@ -1709,6 +1782,74 @@ def _print_backfill_report_and_exit_if_failed(
     }
     if nonzero_failures:
         raise typer.Exit(code=1)
+
+
+_RESERVED_REPORT_PLACEHOLDER = {"report_status": "reserved", "completed": False}
+
+
+def _reserve_report_output(output: Path | None) -> None:
+    """Create the report file exclusively, holding a placeholder; never reuse a path.
+
+    The placeholder stays if the run dies before its report is published, so an
+    interrupted batch is visible and its path is never handed out again.
+    """
+
+    if output is None:
+        return
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        msg = f"cannot create the report file {output}: {exc}"
+        raise GameSeasonAcquisitionConfigurationError(msg) from exc
+    try:
+        handle = output.open("x", encoding="utf-8")
+    except FileExistsError as exc:
+        msg = f"{output} already exists; give each batch its own --output"
+        raise GameSeasonAcquisitionConfigurationError(msg) from exc
+    except OSError as exc:
+        msg = f"cannot create the report file {output}: {exc}"
+        raise GameSeasonAcquisitionConfigurationError(msg) from exc
+    try:
+        with handle:
+            json.dump(_RESERVED_REPORT_PLACEHOLDER, handle)
+            handle.write("\n")
+    except OSError as exc:
+        # Only the file this call just created is removed.
+        output.unlink(missing_ok=True)
+        msg = f"cannot write the report file {output}: {exc}"
+        raise GameSeasonAcquisitionConfigurationError(msg) from exc
+
+
+def _publish_reserved_report(data: dict[str, object], output: Path | None) -> None:
+    """Replace the reservation placeholder with the finished report, atomically.
+
+    The report is written to a temporary file beside it and moved over the
+    placeholder in one step, so a failed write leaves the readable placeholder,
+    never a truncated report. On failure the full report goes to stdout and the
+    command exits 1.
+    """
+
+    if output is None:
+        console.print_json(data=data)
+        return
+    temp_path = output.with_name(f".{output.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        with temp_path.open("x", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_path, output)
+    except OSError as exc:
+        temp_path.unlink(missing_ok=True)
+        typer.echo(
+            f"Error: could not publish the report to {output} ({exc}); it still holds the "
+            "reservation placeholder. The full report follows on stdout.",
+            err=True,
+        )
+        console.print_json(data=data)
+        raise typer.Exit(code=1) from exc
+    console.print_json(data=_summarize_report(data, output))
 
 
 def _print_and_optionally_write_json(data: dict[str, object], output: Path | None) -> None:

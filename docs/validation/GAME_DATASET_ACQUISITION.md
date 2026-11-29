@@ -12,6 +12,9 @@ season pages were already cached).
 Every live run needs the owner's direct instruction naming it. A manifest's
 approval records what may be fetched; it never authorizes a run by itself.
 
+Play-by-play pages use this same gate as a third page type; their procedure is
+`PLAY_BY_PLAY_ACQUISITION.md` (F8-041).
+
 ## The approval unit
 
 One manifest is one season and one page type, at most 1,400 URLs. A season
@@ -105,11 +108,23 @@ uv run nba-data acquisition acquire-game-season tasks/manifests/<manifest>.json 
   redirect stops the run with a failed partial report and leaves the page
   uncached, with no request to the redirect target.
 - The report lists every page's status, requests, bytes, compressed bytes, and
-  wall time, and totals for the run.
+  wall time, and totals for the run. After a 429 it also records
+  `retry_after_seconds`, the wait the server asked for.
+- `--output` never overwrites. Before any client is created, the command
+  creates the report file exclusively: a path that already exists, or one it
+  cannot create, is refused with exit 2. So a batch never makes a request it
+  cannot record, and a file another run creates in the meantime is never
+  replaced. The file holds `{"report_status": "reserved", "completed": false}`
+  until the finished report is written to a temporary file beside it and moved
+  over the placeholder in one step. If that publish fails, the placeholder is
+  left readable, the full report goes to stdout, and the command exits 1; a
+  placeholder left behind otherwise means the run died before its report.
+  Give each batch its own path (`-batch-2`, `-batch-3`, ...).
 
 ## Resuming
 
-Rerun the same command. Pages already cached are cache hits, which cost no
+Rerun the same command with the next `--output` (`-batch-2.json`, and so on).
+Pages already cached are cache hits, which cost no
 request and do not count toward `--max-fetches`; the run continues at the first
 missing page. Cache writes never overwrite a file. A season is done when a run
 reports `completed: true`.

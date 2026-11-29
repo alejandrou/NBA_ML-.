@@ -51,8 +51,13 @@ impact features.
 
 - A verified backup precedes `alembic upgrade head` on `nba`, run from merged
   `origin/main`.
-- The load passes `--require-complete` for all 12 seasons; the rerun adds zero
-  feeds, events, and participants.
+- The load passes `--require-complete` for all 12 seasons: 14,435 games
+  loaded, and exactly the seven F8-018 quarantined games (no `core.games` row)
+  reported as documented exceptions, never loaded. Any other game missing from
+  `core.games` fails the load. The rerun adds zero feeds, events, and
+  participants.
+- Pages F8-042 recorded as `unusable` match their recorded dispositions in the
+  load report.
 - `PLAY_BY_PLAY_ACQUISITION.md` records per season: games, events, unresolved
   player ids, status counts, plus-minus lines exact, and the share failing; the
   total states the gate's outcome, with 2014-15 and 2015-16 shown apart (noisier

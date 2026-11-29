@@ -15,7 +15,9 @@ read:
 validation:
   - uv run nba-data acquisition plan-game-play-by-play --season 2026 --output reports/f8-042/NBA_2026_play-by-play.draft.json
   - uv run nba-data acquisition dry-run-game-season tasks/manifests/F8-042-NBA_2026-play-by-play-<date>.json --output reports/f8-042/NBA_2026_play-by-play.dry-run.json
-  - uv run nba-data acquisition acquire-game-season tasks/manifests/F8-042-NBA_2026-play-by-play-<date>.json --owner-approved --execute-approved-manifest --output reports/f8-042/NBA_2026_play-by-play.acquire.json
+  - uv run nba-data acquisition acquire-game-season tasks/manifests/F8-042-NBA_2026-play-by-play-<date>.json --owner-approved --execute-approved-manifest --max-fetches 550 --output reports/f8-042/NBA_2026_play-by-play-batch-<n>.json
+  - uv run nba-data acquisition dry-run-game-season tasks/manifests/F8-042-NBA_2026-play-by-play-<date>.json --output reports/f8-042/NBA_2026_play-by-play-confirm.json
+  - uv run nba-data validate play-by-play-cache tasks/manifests/F8-042-NBA_2026-play-by-play-<date>.json --output reports/f8-042/NBA_2026_play-by-play-check.json
   - uv run python scripts/validate_tasks.py
 critical_actions:
   - Approving each season's play-by-play manifest — the owner's decision, recorded in the manifest.
@@ -44,13 +46,34 @@ from 2014-15 to 2025-26, through F8-041's gate, and record what was fetched.
 # Acceptance criteria
 
 - For each season 2015–2026: an approved manifest in `tasks/manifests/`, a dry
-  run, an acquisition report with no failure, and a rerun dry run showing zero
-  pages to fetch.
-- A 429 or failure stops the batch; it resumes from the cache only on a new
-  instruction, after `Retry-After`.
+  run, one acquisition report per batch (`batch-<n>`, never overwritten), an
+  offline confirmation dry run (`-confirm.json`) reporting
+  `estimated_fetch_count: 0`, and an offline `validate play-by-play-cache`
+  report over every page of the manifest. The confirmation never reruns the
+  live command.
+- A batch that stopped on a failure is allowed when its report is kept and a
+  later batch recovered the pages: the season's record lists every stopped
+  batch and its `stopped_reason`. A report left as `"report_status":
+  "reserved"` is recorded as a run that died before writing it.
+- A failure stops the batch; it resumes from the cache only on a new
+  instruction. After a 429, the next batch also waits at least the report's
+  `retry_after_seconds`; other failures carry no wait and are investigated
+  first.
 - `PLAY_BY_PLAY_ACQUISITION.md` records, per season: pages planned, fetched,
-  already cached, duration, bytes, and any page with a parser issue (counted,
-  not fixed here).
+  already cached, duration, bytes, and the cache check's problem pages by issue
+  code (counted, not fixed here). A season is not handed off while its check
+  lists a page as `not_cached` or `unreadable`.
+- Every `unusable` page has an explicit disposition in the season's record
+  (game id, issue codes, what the loader should expect), so F8-044/F8-045 have
+  a stated expectation for it.
+- An `unreadable` page is recovered only as `PLAY_BY_PLAY_ACQUISITION.md` step 7
+  describes: restored from a verified backup, or its file and `.meta.json`
+  sidecar moved to a quarantine folder on the owner's approval naming the file,
+  then fetched again in a separately approved batch. A plain rerun does not
+  recover it.
+- The seven F8-018 quarantined games (no `core.games` row, box score cached)
+  are acquired like the rest; the record names them as the loader's documented
+  exceptions.
 
 # Scope
 
@@ -73,9 +96,10 @@ lineups, schema, loading.
 # Implementation notes
 
 - The slot stays taken while batches run; batches may span several days.
-- The validation commands show season 2026; repeat the same three for 2025 down
-  to 2015, one season per batch. Replace `<date>` with each manifest's approval
-  date.
+- The validation commands show season 2026; repeat them for 2025 down to 2015,
+  one season per batch series. Replace `<date>` with each manifest's approval
+  date and `<n>` with the batch number; the offline confirmation dry run
+  writes `-confirm.json` (`PLAY_BY_PLAY_ACQUISITION.md`, steps 5-7).
 
 # Durable knowledge updates
 

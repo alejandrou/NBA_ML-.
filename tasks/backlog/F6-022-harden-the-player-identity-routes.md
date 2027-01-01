@@ -84,13 +84,12 @@ on them:
     existing seed does. Include:
     - at least three players whose `full_name` ties or differs only in case or
       accents;
-    - one player with a null `basketball_reference_player_id`;
     - one player with no seasons;
     - one multi-team NBA season;
     - one ABA season.
-  - **`/players`.** Assert the exact order and `total`. A null-id player is
-    never listed or counted. Paging with `page_size=1` never repeats or skips a
-    player.
+  - **`/players`.** Assert the exact order and `total`. Paging with `page_size=1`
+    never repeats or skips a player. Every player has a public id: the column is
+    `NOT NULL` since revision `0014` (F8-046).
   - **`/players/{id}`.** An exact id returns 200. The uppercase id, a surrogate
     id, and a slug each return 404 with the fixed string.
   - **`/players/{id}/seasons`.** Seasons come newest first, NBA only. `total`

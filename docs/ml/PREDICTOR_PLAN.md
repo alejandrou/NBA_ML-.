@@ -360,7 +360,8 @@ minutes or turnovers do not sum to the team totals. F8-016 decides
 **Loaded into `nba` (F8-018, 2026-10-31):** the same 14,435 games, 28,870 team
 rows, 474,309 player rows, and 39 players created; 131 neutral games and no NULL
 `neutral_site`; a rerun is fully unchanged and `validate offline-database`
-passes.
+passes. Since 2027-01-01 (F8-046) `nba` also holds the seven quarantined games and
+497 games of 2026–27: 14,939 final games.
 Record: `docs/validation/GAME_DATASET_ACQUISITION.md`.
 
 ### Stage 3 — temporal evaluation and selection (`WF-009`, `F8-007`)

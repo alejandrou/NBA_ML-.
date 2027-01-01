@@ -97,8 +97,8 @@ F8-001 pilot schedule, box-score, and play-by-play pages.
 
 These rules apply to every command that writes the database: `backfill offline`,
 `backfill stats`, `backfill player-stats`, `backfill player-postseason-stats`,
-`backfill games`, `backfill current-season-identity` and
-`backfill current-season-games`.
+`backfill games`, `backfill current-season-identity`,
+`backfill current-season-games` and `backfill play-by-play`.
 
 - **Load-target guard.** Before connecting, each command refuses a persistent
   database (any name not starting with `nba_test`) unless `HEAD` is on

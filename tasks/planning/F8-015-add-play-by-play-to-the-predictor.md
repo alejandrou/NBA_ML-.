@@ -9,11 +9,11 @@ areas:
 priority: 89
 depends_on:
   - F8-009
-  - F8-045
+  - F8-046
 read:
   - docs/ml/PREDICTOR_PLAN.md
   - docs/ml/TEAM_PREDICTOR_EVALUATION.md
-  - docs/validation/PLAY_BY_PLAY_ACQUISITION.md
+  - docs/validation/PLAY_BY_PLAY_ARCHIVE.md
   - docs/validation/PER_GAME_ACQUISITION_PILOT.md
   - src/nba_data/ml/splits.py
   - src/nba_data/ml/evaluation.py
@@ -31,12 +31,16 @@ beat the best model that needs no play-by-play, on the same games.
 
 # Evidence and current state
 
-- **Split on 2026-11-29.** The data part of this card became
-  F8-041 (acquisition gate), F8-042 (acquisition), F8-043 (lineups and
-  reconciliation), F8-044 (schema and loader), and F8-045 (load into `nba`).
-  This card keeps only the model.
-- F8-045 records whether the lineup gate holds on every loaded game; impact
-  features run only if it does.
+- **Split on 2026-11-29**, and the data part consolidated in F8-046. This card
+  keeps only the model.
+- **The lineup gate passes** (F8-046, 2027-01-01). In v5, 5,423 of 306,773
+  published plus-minus lines failed (1.768 % against a 2 % limit). From 2019–20
+  on, 0.98 % fail. The five seasons before fail 2.83 %, so a fit span that
+  reaches them needs its own justification. Fit on `reconciled` games.
+  See `docs/validation/PLAY_BY_PLAY_ARCHIVE.md`.
+- Flag or exclude all 754 games with score gaps for possession counts. In 731
+  games the events undershoot the official score, including 654 in 2015–16.
+  In 23 games they overshoot it.
 - Possessions are never counted as independent wins (plan Stage 4).
 - Period minutes are noisier in 2014-15 and 2015-16 (1,582 of the 1,885 games
   with a minutes gap); 2014-15 produces no training row (`ml/splits.py`).
@@ -79,9 +83,10 @@ lineup-free features and impact, each with its leakage test and report.
 
 # Implementation notes
 
-- Read events, lineups, and statuses from `nba` (F8-045), not from the cache.
-- Serving a play-by-play model adds one request per finished game to F8-008's
-  refresh; a promotion card has to weigh that cost.
+- Read events, lineups, and statuses from `nba` (F8-046), only current feeds.
+- Nothing refreshes play-by-play for the season in progress: it arrives in archive
+  exports. Serving a play-by-play model needs a repeatable source first; a
+  promotion card has to weigh that cost.
 
 # Durable knowledge updates
 

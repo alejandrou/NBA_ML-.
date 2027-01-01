@@ -10,7 +10,7 @@ areas:
 priority: 45
 depends_on:
   - F8-031
-  - F8-020
+  - F8-046
 read:
   - docs/architecture/PLAYER_METRICS.md
   - docs/architecture/SYSTEM_DESIGN.md

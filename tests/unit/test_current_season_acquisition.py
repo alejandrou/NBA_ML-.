@@ -40,6 +40,9 @@ BASE = "https://www.basketball-reference.com"
 SEASON_URL = f"{BASE}/leagues/NBA_2027_games.html"
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "html"
 SEASON_PAGE = (FIXTURES / "league_schedule_2027_trimmed.html").read_text(encoding="utf-8")
+SEASON_PAGE = SEASON_PAGE.replace(
+    "<html>", f'<html><head><link rel="canonical" href="{SEASON_URL}"></head>'
+)
 TEAMS = [
     "ATL",
     "BOS",
@@ -75,7 +78,7 @@ TEAMS = [
 MONTHS = ("october", "november", "december", "january", "february", "march", "april")
 TEST_USER_AGENT = "nba-data-tests/0.1 contact:tests@nba-data.invalid"
 BOX_SCORE = "<!DOCTYPE html><html><body>box score</body></html>"
-TEAM_PAGE = "<!DOCTYPE html><html><body>team page</body></html>"
+TEAM_PAGE = '<!DOCTYPE html><html><head><link rel="canonical" href="{url}"></head><body><h1><span>2026-27</span><span>{team}</span><span>Roster and Stats</span></h1></body></html>'
 
 Game = tuple[date, str, str, tuple[int, int] | None]
 
@@ -144,10 +147,25 @@ class FakeSite:
         self.update(months)
 
     def update(self, months: dict[str, list[Game]]) -> None:
+        for games in months.values():
+            for day, visitor, home, score in games:
+                if score is not None:
+                    url = box_url(f"{day:%Y%m%d}0{home}")
+                    self.pages[url] = (
+                        f'<!DOCTYPE html><html><head><link rel="canonical" href="{url}"></head>'
+                        f'<body><div class="scorebox"><div><a href="/teams/{visitor}/2027.html">{visitor}</a></div>'
+                        f'<div><a href="/teams/{home}/2027.html">{home}</a></div></div></body></html>'
+                    )
         for month in MONTHS:
-            self.pages[month_url(month)] = schedule_page(months.get(month, []))
+            html = schedule_page(months.get(month, []))
+            self.pages[month_url(month)] = html.replace(
+                '<div class="current">', '<div class="">'
+            ).replace(
+                f'<div class="">\n<a href="/leagues/NBA_2027_games-{month}.html">',
+                f'<div class="current"><a href="/leagues/NBA_2027_games-{month}.html">',
+            )
         for team in TEAMS:
-            self.pages[team_url(team)] = TEAM_PAGE
+            self.pages[team_url(team)] = TEAM_PAGE.format(url=team_url(team), team=team)
 
     def get(self, url: str) -> str:
         if url in self.pages:
@@ -438,6 +456,25 @@ def test_bad_month_response_does_not_poison_snapshots_and_a_rerun_recovers(tmp_p
         date(2026, 10, 27),
     )
     assert resumed.completed
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("target", [SEASON_URL, month_url("november"), team_url("ATL")])
+def test_refresh_refuses_a_bad_identity_before_publishing(tmp_path: Path, target: str) -> None:
+    stores = Stores(tmp_path)
+    site = FakeSite(FIRST_DAY)
+    if target == SEASON_URL:
+        site.pages[target] = SEASON_PAGE.replace(SEASON_URL, month_url("october"))
+    elif target == month_url("november"):
+        site.pages[target] = site.pages[month_url("october")]
+    else:
+        site.pages[target] = site.pages[target].replace("<span>Roster and Stats</span>", "")
+
+    with pytest.raises(CurrentSeasonAcquisitionStopped) as stopped:
+        _refresh(stores, FakeClient(site), date(2026, 10, 25))
+
+    assert stopped.value.report.stopped_at_url == target
+    assert stores.snapshots.latest(target) is None
 
 
 @pytest.mark.unit

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from sqlalchemy import Select, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from nba_data.config.settings import Settings
@@ -418,13 +418,8 @@ def _build_unfiltered_entries(
     *,
     player: str | None,
 ) -> list[PlayerPageManifestEntry]:
-    # `basketball_reference_player_id` is nullable in the model, so the select
-    # is typed as optional even with the `is_not(None)` filter; the None guard
-    # below is what narrows it.
-    statement: Select[tuple[str | None]] = (
-        select(Player.basketball_reference_player_id)
-        .where(Player.basketball_reference_player_id.is_not(None))
-        .order_by(Player.basketball_reference_player_id.asc())
+    statement = select(Player.basketball_reference_player_id).order_by(
+        Player.basketball_reference_player_id.asc()
     )
     if player is not None:
         statement = statement.where(Player.basketball_reference_player_id == player)
@@ -432,7 +427,6 @@ def _build_unfiltered_entries(
     player_ids = [
         _normalize_player_id(player_id)
         for player_id in session.scalars(statement)
-        if player_id is not None
     ]
     return [
         PlayerPageManifestEntry(

@@ -10,7 +10,32 @@ revision. The worked example is `0008_drop_raw_schema`, the gap
 [the 2026-09-08 audit](PROJECT_DATABASE_AUDIT_2026-09-08.md) recorded as its
 first finding.
 
-## Pending: `0013_portable_lineage_checks` (F8-024)
+## Pending: `0013` and `0014`, applied together
+
+`nba` is at `0012` and the repository head is `0014_game_event_feeds`. One
+`alembic upgrade head` applies both in one transaction, so the steps under
+`0013` below cover both with these additions:
+
+- **Merge first.** F8-046 carries the readers that require `0014`. Between that
+  merge and the upgrade, the API answers `503 Database schema not ready`.
+- **Preflight both:** `--revision 0013_portable_lineage_checks --revision
+  0014_game_event_feeds` must exit 0.
+- **If either refuses, neither is applied** and `nba` stays at `0012`.
+
+`0014` makes `core.players.basketball_reference_player_id` NOT NULL and creates
+`stats.play_by_play_feeds`, `_events`, `_participants` and `_period_lineups`,
+empty. It changes no existing row. It refuses, changing nothing, while a player
+has no public id or one of the four tables already exists. Its downgrade drops
+the four tables **with every event in them**; they are reloaded from the archive.
+
+Rehearsed on 2027-01-01 on `nba_test_f8046_20270101`, restored from the
+2026-12-31 off-disk backup: preflight passed (51 refusal counts, 82,027 pairs, 0
+players without an id), `0012` → `0013` → `0014` took 15 seconds, and `alembic
+check` found no difference from the models. Loading the events afterwards is a
+separate step with its own instruction:
+[Play-by-play archive](PLAY_BY_PLAY_ARCHIVE.md).
+
+### `0013_portable_lineage_checks` (F8-024)
 
 `0013` rewrites `cache_path` in place in all 35 lineage tables (832,616 rows in
 `nba` on 2026-11-15), and adds 51 `CHECK` constraints. It runs in one
@@ -179,7 +204,8 @@ uv run python scripts/preflight_migration_data.py --database-url <scratch-target
 `0010` requires the index it drops and the replacement unique constraint;
 `0011` requires the existing `slug` column to contain no values; `0012` requires
 the `ml` schema to be absent. `0013` runs the revision's own refusal counts and
-compares each Basketball Reference `source_url` with the key `0013` would store. It reports one verdict per selected revision and
+compares each Basketball Reference `source_url` with the key `0013` would store. `0014` requires every
+player to have a public id and the four event tables to be absent. It reports one verdict per selected revision and
 exits nonzero if any check blocks. `0001`–`0006` and `0009` have no checks in this
 script. Any unsupported pending revision needs manual inspection/rehearsal;
 a pass for selected revisions is not whole-upgrade certification or approval.
@@ -233,7 +259,7 @@ uv run alembic upgrade head
 uv run alembic current
 ```
 
-Expect the current repository head (`0012_ml_predictions` as of 2026-11-11),
+Expect the current repository head (`0014_game_event_feeds` once F8-046 merges),
 matching `uv run alembic heads`. The examples below retain the `0008` history.
 
 ```bash

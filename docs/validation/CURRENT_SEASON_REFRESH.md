@@ -2,8 +2,9 @@
 
 One gated, bounded command refreshes the season in progress
 (`CURRENT_SEASON_END_YEAR`, 2027): its schedule pages, its 30 team pages once,
-and the box scores of games finished since the last refresh. Built in F8-013;
-the runs belong to F8-008, each on the owner's direct instruction.
+and the box scores of games finished since the last refresh. Built in F8-013 and
+commissioned in F8-046; every run needs the owner's direct instruction. A
+backlog above 150 box scores has its own command, *Catch up a backlog* below.
 
 ## What a run fetches
 
@@ -47,9 +48,11 @@ pages.
    uv run nba-data acquisition dry-run-current-season reports/current-season/NBA_2027_current-season-refresh.draft.json --as-of 2026-11-07
    ```
 
-3. The owner approves by copying it into `tasks/manifests/` (F8-008) with
+3. The owner approves by copying it into `tasks/manifests/` with
    `status: approved`, `approved_by_owner: true`, a timezone-aware
    `approved_at`, and an `approval_basis`. Ceilings may be lowered, never raised.
+
+The 2027 manifest is `tasks/manifests/F8-046-current-season-2027.json`.
 
 The approval does not authorize a run. Each run needs both flags **and** the
 owner's direct, current instruction (`AGENTS.md`, critical actions).
@@ -84,7 +87,7 @@ manifest's, or a malformed `--as-of` (exit 2).
 
 The two offline loads that follow a refresh (`backfill current-season-identity`
 and `backfill current-season-games`) follow
-[Every load: guard, ANALYZE, backup](OFFLINE_DATABASE_PREPARATION.md#every-load-guard-analyze-backup).
+[Every load: guard, lock, commits, ANALYZE, backup](OFFLINE_DATABASE_PREPARATION.md#every-load-guard-lock-commits-analyze-backup).
 
 ## The report
 
@@ -102,23 +105,104 @@ fetched again as new snapshots, which is the point of the rule.
 
 - **429:** wait at least `retry_after_seconds`, then rerun on a new instruction.
 - **`plan_refused`:** read `error_details`. A ceiling exceeded means the backlog
-  of box scores is larger than one run allows; see Known limitations.
+  of box scores is larger than one run allows; see *Catch up a backlog*.
 - **`failed`:** fix the cause in `error_details`; a snapshot write killed half
   way is listed by `SnapshotCache.incomplete_writes` (ADR 0022).
 
+## Page identity
+
+Before a page is published, the run checks that it is the page requested:
+
+- **Season, team and box score pages:** the canonical link matches the request.
+- **Monthly pages:** the canonical link points to the season schedule and the
+  active month link points to the requested month.
+- **Schedule pages:** the page parses without issues and lists only dates inside
+  the season window.
+- **Team pages:** the identity loader can parse the team name from the heading.
+- **Box scores:** the scorebox names the scheduled visitor and home team.
+
+A page that fails is not written, and the run stops as `failed`. An earlier
+snapshot stays usable. Checked offline on 2027-01-01 against pages already held:
+1,209 archived box scores and the 30 team snapshots all pass.
+
+Pages cached before this check existed are not rechecked by a run, because a
+cached file is never requested again. To look for a bad one without changing
+anything, run `backfill current-season-games` on a disposable database: it
+parses every box score it loads and names the one it refuses. Then follow the
+`unreadable` recovery in
+[Play-by-play acquisition](PLAY_BY_PLAY_ACQUISITION.md#per-season-procedure),
+step 7: restore the file from a verified backup, or move it with its sidecar
+out of the cache on the owner's approval naming it. Never delete it.
+
+## Catch up a backlog
+
+When more than 150 scored games have no archived box score, the refresh stops
+with `plan_refused`. The ceiling stays; the backlog is taken in explicit batches
+instead. A batch lists its URLs, is approved on its own, and is at most 150
+pages and 150 requests, retries included.
+
+1. **Draft (offline).** The oldest missing games first, from the latest
+   snapshots. Never replaces a file.
+
+   ```powershell
+   uv run nba-data acquisition plan-current-season-catch-up --output reports/current-season/catch-up-1.draft.json
+   ```
+
+2. **Review (offline).** Every game must still be scored on the latest
+   schedule. `planned_fetches` is the number of requests to expect.
+
+   ```powershell
+   uv run nba-data acquisition dry-run-current-season-catch-up reports/current-season/catch-up-1.draft.json
+   ```
+
+3. **Approve (owner).** Copy it into `tasks/manifests/` with `status: approved`,
+   `approved_by_owner: true`, `approved_at` with a timezone and
+   `approval_basis`. Change nothing else.
+
+4. **Acquire (live, on the owner's instruction naming the batch).**
+
+   ```powershell
+   uv run nba-data acquisition acquire-current-season-catch-up tasks/manifests/<batch>.json --owner-approved --execute-approved-manifest --output reports/current-season/catch-up-1.json
+   ```
+
+   Live runs claim the report path before the first request. Both live and
+   dry runs require a fresh output path.
+   Any failure, and the first 429, ends the batch with exit 1; a spent request
+   budget ends it with exit 0. Rerunning the same batch skips what is archived.
+
+5. **Repeat** from step 1 until the draft is refused with "Every scored game has
+   an archived box score". Drafting after each batch picks up games scored
+   meanwhile, so do not approve several drafts of the same snapshot unless they
+   are disjoint.
+
+`coverage` in the report counts scored games, archived and missing, before and
+after the batch. `null` means the coverage could not be read, never zero.
+
+## Daily procedure
+
+One pass, in this order. Steps 2 and 7 need the owner's instruction for that day.
+
+| Step | Command | Expect |
+|---|---|---|
+| 1. Plan | `acquisition dry-run-current-season <manifest> --as-of <date>` | No refusal |
+| 2. Acquire | `acquisition acquire-current-season <manifest> --as-of <date> --owner-approved --execute-approved-manifest --output reports/current-season/refresh-<date>.json` | `completed: true` |
+| 3. Rehearse | Steps 4–6 with `DATABASE_URL` set to a restored `nba_test_*` copy; only after a code change or a failed day | The same results |
+| 4. Identity | `backfill current-season-identity --season 2027 --execute-approved-current-season-load` | 30 team-seasons |
+| 5. Games | `backfill current-season-games --season 2027 --as-of <date> --execute-approved-current-season-load --output reports/current-season/games-<date>.json` | No conflict, no quarantine, no missing box score |
+| 6. Validate | `validate play-by-play`, and `/api/v1/health/ready` answers 200 | See below |
+| 7. Back up | `uv run python scripts/backup_database.py create --database nba --destination D:/nba-backups` | `Verified backup:` |
+
+Every command except the last starts with `uv run nba-data`. Rerunning steps 4
+and 5 on the same snapshots writes nothing. If a step fails, stop there: each
+load is one transaction or keeps only whole games, so the database stays
+consistent and the day is rerun from the failed step.
+
+**Play-by-play is not part of the daily refresh.** It comes from an export of the
+ESPN archive ([Play-by-play archive](PLAY_BY_PLAY_ARCHIVE.md)). Games of the
+season in progress without a feed are counted by `validate play-by-play` and are
+not an error.
+
 ## Known limitations
 
-- A backlog above the manifest's box-score ceiling (at most 150) cannot be
-  cleared by this command. Keep the ceiling and refusal rule intact; F8-020
-  designs a separate bounded catch-up path before F8-008 starts. The Stage 2
-  explicit-URL workflow accepts seasons only through 2026 and cannot be used
-  unchanged for 2027. The actual backlog must be counted from snapshots;
-  a date alone does not establish that the ceiling has been exceeded.
-- Schedule responses must parse without issues and contain only game dates
-  inside the current season window before a snapshot is published. A rejected
-  response leaves the previous snapshot usable for the next run.
-- Team and box-score bodies currently receive only a generic HTML check. A
-  200 HTML error page could satisfy cache coverage; F8-021 defines page-type
-  and identity validation before publication.
 - Postponed rows without a score keep their month refetched on every run until
   the page drops or scores them.

@@ -92,7 +92,6 @@ def vertical_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
                     Player(
                         id=6, basketball_reference_player_id="rookiaa01", full_name="Aaron Rookie"
                     ),
-                    Player(id=7, basketball_reference_player_id=None, full_name="Aaron Aardvark"),
                     PlayerSeason(id=10, player_id=1, season_id=1),
                     PlayerSeason(id=11, player_id=1, season_id=2),
                     PlayerSeason(id=12, player_id=1, season_id=3),

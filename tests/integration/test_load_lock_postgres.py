@@ -21,6 +21,7 @@ def _lock_holders(engine: Engine) -> int:
             connection.scalar(
                 text(
                     "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted "
+                    "AND database = (SELECT oid FROM pg_database WHERE datname = current_database()) "
                     "AND ((classid::bigint << 32) | objid::bigint) = :key"
                 ),
                 {"key": LOAD_LOCK_KEY},
@@ -60,6 +61,7 @@ def test_the_lock_holds_no_open_transaction_while_the_load_runs(postgres_engine:
             text(
                 "SELECT a.state FROM pg_locks l JOIN pg_stat_activity a USING (pid) "
                 "WHERE l.locktype = 'advisory' "
+                "AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database()) "
                 "AND ((l.classid::bigint << 32) | l.objid::bigint) = :key"
             ),
             {"key": LOAD_LOCK_KEY},

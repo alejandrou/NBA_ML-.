@@ -1,3 +1,4 @@
+from nba_data.db.models import play_by_play as play_by_play
 from nba_data.db.models.core import (
     Game,
     Player,

@@ -303,6 +303,13 @@ def check_0012_precondition(connection) -> PreconditionReport:
 
 
 _MIGRATION_0013 = "0013_portable_lineage_checks"
+_MIGRATION_0014 = "0014_game_event_feeds"
+_EVENT_TABLES = (
+    "play_by_play_feeds",
+    "play_by_play_events",
+    "play_by_play_participants",
+    "play_by_play_period_lineups",
+)
 _MIGRATION_0013_FILE = (
     Path(__file__).resolve().parents[1] / "alembic" / "versions" / f"{_MIGRATION_0013}.py"
 )
@@ -376,6 +383,37 @@ def check_0013_precondition(connection) -> PreconditionReport:
     return PreconditionReport(_MIGRATION_0013, tuple(observations), tuple(blockers))
 
 
+def check_0014_precondition(connection) -> PreconditionReport:
+    """0014 makes the public player key NOT NULL and creates four event tables."""
+
+    nulls = connection.execute(
+        text("SELECT count(*) FROM core.players WHERE basketball_reference_player_id IS NULL")
+    ).scalar_one()
+    existing = [
+        row[0]
+        for row in connection.execute(
+            text(
+                "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname = 'stats' AND c.relname = ANY(:names) ORDER BY 1"
+            ),
+            {"names": list(_EVENT_TABLES)},
+        ).all()
+    ]
+    blockers = []
+    if nulls:
+        blockers.append(f"{nulls} core.players row(s) have no basketball_reference_player_id")
+    if existing:
+        blockers.append(f"stats already holds {', '.join(existing)}")
+    return PreconditionReport(
+        _MIGRATION_0014,
+        (
+            f"core.players.basketball_reference_player_id NULL count: {nulls}",
+            f"{len(existing)} of {len(_EVENT_TABLES)} event tables already exist",
+        ),
+        tuple(blockers),
+    )
+
+
 CHECKS = {
     _MIGRATION_0007: check_0007_precondition,
     _MIGRATION_0008: check_0008_precondition,
@@ -383,6 +421,7 @@ CHECKS = {
     "0011_drop_player_slug": check_0011_precondition,
     "0012_ml_predictions": check_0012_precondition,
     _MIGRATION_0013: check_0013_precondition,
+    _MIGRATION_0014: check_0014_precondition,
 }
 
 

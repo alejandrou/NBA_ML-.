@@ -169,9 +169,8 @@ persist `"jamesle01"`, compare it across deployments, and join its own data on
 it. `core.players` already enforces uniqueness through `uq_core_players_bref_id`,
 and v1 additionally requires the id to be **present on every published row**: a
 player without one is a data defect, not a served possibility.
-`get_or_create_player` refuses an empty value on the write path, so no such row
-is created today; the column's `nullable=True` in the model is the same gap
-`core.teams` had before `0007_team_bref_id_not_null`.
+`get_or_create_player` refuses an empty value on the write path. Revision
+`0014_game_event_feeds` also requires the column to be `NOT NULL` in PostgreSQL.
 
 Ids are matched **exactly**, in the lowercase form Basketball Reference renders.
 `/api/v1/players/JAMESLE01` is not `/api/v1/players/jamesle01` and returns 404 —

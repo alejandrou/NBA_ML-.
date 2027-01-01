@@ -2,7 +2,13 @@
 
 How to plan, approve, batch, and resume the acquisition of Basketball Reference
 play-by-play pages (`/boxscores/pbp/<game_id>.html`) for 2014-15 to 2025-26. The
-tooling is F8-041; the live runs are F8-042.
+tooling is F8-041.
+
+> **Not in use since 2027-01-01.** Historical events come from a local archive
+> instead ([Play-by-play archive](PLAY_BY_PLAY_ARCHIVE.md); ADR 0020, second
+> amendment). This route stays built and tested as the alternative. Running it
+> would need a new owner decision, and its pages have no loader. Paths below that
+> say `F8-042` name the card that would have run it.
 
 Play-by-play reuses the Stage 2 season gate (`GAME_DATASET_ACQUISITION.md`)
 unchanged: `play_by_play` is a third page type of the season manifest, next to
@@ -27,9 +33,8 @@ quarantined them as source errors (`GAME_DATASET_ACQUISITION.md`,
 *Quarantines — source errors*): `201703250LAC` (2016-17); `201711110UTA`,
 `201711240DEN`, `201712040NOP` (2017-18); `202212250DEN`, `202303020GSW`
 (2022-23); `202311210PHI` (2023-24). Their play-by-play is acquired with the
-rest, so the archive holds all 14,442 pages. The loader (F8-044) reports these
-seven as documented exceptions and requires the other 14,435 in `core.games`;
-any other game missing from `core.games` still fails the load.
+rest, so the cache would hold all 14,442 pages. A loader would report these seven
+as documented exceptions and require the other 14,435 in `core.games`.
 
 `dry-run-game-season` and `acquire-game-season` repeat both checks on a
 play-by-play manifest, the dry run before it reports and the acquisition before
@@ -195,5 +200,5 @@ to `planned_pages`.
 
 ## Out of scope here
 
-Parsing, the play-by-play schema and loader, and period lineups (F8-043 to
-F8-045). The pilot gate and the current-season gate are unchanged.
+A loader for these pages, and the schema, lineups and reconciliation of the
+archive route (`PLAY_BY_PLAY_ARCHIVE.md`). The pilot gate and the current-season gate are unchanged.

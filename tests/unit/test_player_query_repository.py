@@ -79,7 +79,6 @@ def session(statements: StatementLog) -> Iterator[Session]:
                     Player(
                         id=6, basketball_reference_player_id="rookiaa01", full_name="Aaron Rookie"
                     ),
-                    Player(id=1, basketball_reference_player_id=None, full_name="Aaron Aardvark"),
                     PlayerSeason(id=10, player_id=5, season_id=1),
                     PlayerSeason(id=11, player_id=5, season_id=2),
                     PlayerSeason(id=12, player_id=5, season_id=3),
@@ -100,10 +99,9 @@ def session(statements: StatementLog) -> Iterator[Session]:
 
 
 @pytest.mark.unit
-def test_player_queries_exclude_null_ids_and_order_by_name_then_natural_key(
+def test_player_queries_order_by_name_then_natural_key(
     session: Session,
 ) -> None:
-    """`Aaron Aardvark` would sort first; it has no id and must not be counted or listed."""
     assert count_players(session) == 4
 
     listed = list_players(session, offset=0, limit=100)

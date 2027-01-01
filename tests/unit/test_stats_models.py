@@ -65,6 +65,15 @@ GAME_GRAIN_COLUMNS = {
     "player_game_totals": {"game_id", "player_id", "team_season_id", "starter", "participation"},
 }
 
+# Revision 0014: Core tables with feed-level provenance and no mapped class.
+# `tests/unit/test_event_feed_models.py` covers their contract.
+EVENT_FEED_TABLE_KEYS = {
+    "stats.play_by_play_feeds",
+    "stats.play_by_play_events",
+    "stats.play_by_play_participants",
+    "stats.play_by_play_period_lineups",
+}
+
 EXPECTED_STATS_TABLE_KEYS = {
     *(f"stats.{table_name}" for table_name in GAME_GRAIN_COLUMNS),
     *(f"stats.{table_name}" for table_name in TEAM_STINT_TABLES),
@@ -119,7 +128,7 @@ def test_stats_tables_are_registered_in_stats_schema() -> None:
         table_key for table_key in Base.metadata.tables if table_key.startswith("stats.")
     }
 
-    assert stats_table_keys == EXPECTED_STATS_TABLE_KEYS
+    assert stats_table_keys == EXPECTED_STATS_TABLE_KEYS | EVENT_FEED_TABLE_KEYS
 
     for table_key in EXPECTED_STATS_TABLE_KEYS:
         table = Base.metadata.tables[table_key]

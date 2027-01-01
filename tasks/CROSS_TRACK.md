@@ -35,4 +35,5 @@ that card's own track.
 
 ## Log
 
+- 2027-01-01 | F8-046 (shared) -> none | breaking | core.players.basketball_reference_player_id is NOT NULL (revision 0014), so player queries no longer filter it and fixtures must set it; the API answers 503 until nba is upgraded; new stats.play_by_play_* tables, which no route reads
 - 2026-11-14 | F8-023 (shared) -> none | breaking | /players and /teams order names by ICU root collation (und-x-icu) instead of glibc en_US; page contents change, fields and routes do not; /health/ready answers 503 "Database schema not ready" when that collation is absent

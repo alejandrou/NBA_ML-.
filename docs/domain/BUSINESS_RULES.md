@@ -96,12 +96,12 @@ approval.
 - A player is a global entity.
 - A player can have multiple team stints in one season.
 - Do not use `player_name` as a stable key.
-- Use `basketball_reference_player_id` when available.
+- Every player has a `basketball_reference_player_id`: `core.players` requires it
+  since revision `0014`. A source row without one creates no player.
 - `basketball_reference_player_id` is the public API key for a player as well as
   the internal stable identifier, and no other player identifier is published —
   not the surrogate `core.players.id`, and not a slug. See
   `docs/architecture/API_CONTRACT.md` for the served contract.
-- If the legacy scraper does not extract player IDs yet, document that as debt.
 - Basketball Reference renders current player names retroactively across the
   cached archive, so a displayed name is source text rather than historical
   identity and must not replace `basketball_reference_player_id`. This is a
@@ -378,11 +378,29 @@ snapshots, and `core.games` holds the current observation.
   is loaded only from a checkout whose `HEAD` is on `origin/main` and whose `src`
   and `alembic` have no uncommitted changes.
 
+## Play-by-Play Events
+
+Stored in `stats.play_by_play_*` (revision `0014_game_event_feeds`) from a local
+ESPN archive. Rules, results and limits: `docs/validation/PLAY_BY_PLAY_ARCHIVE.md`.
+
+- Events never correct an official score, minute or plus-minus. They are measured
+  against them and each game stores the outcome.
+- A game has one current feed. Read through it: join on `feed_id`, filter
+  `is_current`.
+- An event's points are `points`, never `source_score_value`.
+- An athlete is matched to a player by box-score evidence, never by name alone. An
+  unresolved athlete keeps its external id and has no player.
+- Points belong to the five on the floor at the play that earned them: the shot, or
+  the foul behind the free throws. At one clock reading, a substitution counts as
+  earlier only when the feed's order and its wall clock agree.
+- Use lineups only from games whose status is `reconciled`, and state how many
+  games that leaves out.
+
 ## Lineage
 
-- `cache_path` on every `stats` row is the key of the cached file that was
-  actually read, relative to `SCRAPER_CACHE_DIR` with `/` separators. The same
-  page has the same key on every machine, worktree and OS.
+- `cache_path` on every `stats` row built from a cached page is the key of the
+  file that was actually read, relative to `SCRAPER_CACHE_DIR` with `/`
+  separators. The same page has the same key on every machine, worktree and OS.
 - It is never recomputed from `source_url`: an explicit file under the cache
   root keeps its own name. The `0013` preflight checks that, for Basketball
   Reference URLs, the stored key equals the URL's canonical cache key.

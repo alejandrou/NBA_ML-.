@@ -8,7 +8,7 @@ areas:
   - data-quality
 priority: 55
 depends_on:
-  - F8-045
+  - F8-046
   - F8-031
 read:
   - docs/ml/PREDICTOR_PLAN.md
@@ -17,7 +17,7 @@ read:
   - src/nba_data/scraping/parsers/play_by_play.py
 validation: []
 critical_actions:
-  - None of its own. It reads play-by-play that F8-042 acquires and F8-045 loads under the owner's instruction; this card acquires nothing.
+  - None of its own. It reads play-by-play that F8-046 loads under the owner's instruction; this card acquires nothing.
 ---
 
 # Goal
@@ -29,10 +29,15 @@ three rim metrics left out of v1) and feed the "Rim Protector" role.
 
 # Evidence and current state
 
-- F8-041 to F8-045 (backlog, split from `F8-015` on 2026-11-29) acquire and load
-  play-by-play for 2014-15 to 2025-26 whatever any model result, with event
-  types and participant roles, period-start lineups, and a per-game
-  reconciliation status (F8-043, F8-044).
+- F8-046 loads play-by-play for 2014-15 to 2025-26 whatever any model result,
+  with event types and participant roles, period-start lineups, and a per-game
+  reconciliation status. The v5 rehearsal reconciled 12,907 of 14,435 games.
+  Use only current reconciled feeds for per-game lineups and report the 1,528 exclusions.
+  Across all games, 5,423 of 306,773 lines failed (1.768 %), so the 2 % gate
+  passes. From 2019–20 on 0.98 % fail, before it 2.83 %
+  (`docs/validation/PLAY_BY_PLAY_ARCHIVE.md`).
+- The events come from an ESPN archive, so the shot distance below has to be
+  measured again on their text; `source_x` and `source_y` hold shot coordinates.
 - `parsers/play_by_play.py` keeps each event's `description` text but extracts
   no shot distance. `F8-015` measured that all 4,670 field-goal attempts in the
   pilot's games from 2014-15 on state a distance or "at rim", so the distance
@@ -47,7 +52,7 @@ three rim metrics left out of v1) and feed the "Rim Protector" role.
 
 # Human decisions or resources
 
-- [x] **The schema** (fixed 2026-11-29 in F8-044): `stats.play_by_play_feeds`,
+- [x] **The schema** (built in F8-046): `stats.play_by_play_feeds`,
       `_events`, `_participants`, and `_period_lineups`. Lineup stints are not
       stored; this card derives them from events and period-start lineups.
 - [x] **Ideas adopted**: shrink toward what box-score statistics predict (block
@@ -65,7 +70,7 @@ three rim metrics left out of v1) and feed the "Rim Protector" role.
       seen; if it adds too little, the metric is not built and the finding is
       recorded.
 - [x] **Games that fail lineup reconciliation are excluded and counted**, by
-      F8-043's status.
+      F8-046's status.
 
 # Acceptance criteria
 

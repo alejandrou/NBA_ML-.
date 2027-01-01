@@ -72,7 +72,7 @@ model. The result picks the incumbent that play-by-play features face (F8-015).
       selected over the team set if its 95 % block-bootstrap interval of the
       log-loss difference on 2025 lies entirely below 0. **Revised 2026-11-16
       and 2026-11-29 by the owner:** play-by-play is acquired and loaded into
-      `nba` regardless (F8-041 to F8-045) and F8-019 is deleted, so this result
+      `nba` regardless (F8-046) and F8-019 is deleted, so this result
       only fixes F8-015's incumbent: `team-player-pregame-v1` if selected,
       otherwise `team-pregame-v1`.
 - [x] **The served model does not change here.** Promoting the player model to
@@ -102,7 +102,7 @@ feature-set option), `tests/unit/test_player_*.py`,
 
 # Out of scope
 
-Play-by-play (F8-015, F8-041 to F8-045). Availability and injuries.
+Play-by-play (F8-015, F8-046). Availability and injuries.
 Promoting a model to serving. Any table or revision.
 
 # Impact

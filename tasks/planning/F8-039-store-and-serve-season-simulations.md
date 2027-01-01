@@ -75,7 +75,7 @@ Proposed pieces, in order (IDs minted by `prepare-task`):
 
 1. **Schema and writer** — the two tables, the command, idempotent per as-of
    date, guarded like `ml predict`.
-2. **Refresh step** — run after each current-season load (`F8-008`), documented
+2. **Refresh step** — run after each current-season load (`F8-046`), documented
    in `CURRENT_SEASON_REFRESH.md`.
 3. **App handoff** — route and page, showing the as-of date beside every
    number and the method page linking `SEASON_SIMULATION_EVALUATION.md`'s

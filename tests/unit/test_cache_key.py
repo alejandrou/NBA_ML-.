@@ -17,6 +17,7 @@ import pytest
 from nba_data.db import models as _models  # noqa: F401 - registers every table
 from nba_data.db.base import Base
 from nba_data.db.models import stats as stats_models
+from nba_data.db.models.play_by_play import PLAY_BY_PLAY_TABLES
 from nba_data.domain.cache_key import (
     CACHE_KEY_PATTERN,
     InvalidCacheKeyError,
@@ -149,10 +150,15 @@ def test_migration_covers_every_lineage_table_and_every_totals_table() -> None:
     migration = _migration()
     stats_tables = [table for table in Base.metadata.tables.values() if table.schema == "stats"]
     lineage_tables = {table.name for table in stats_tables if "cache_path" in table.c}
+    # Event feeds keep provenance per feed (`test_event_feed_models.py`), not per row.
+    assert {table.name for table in stats_tables} - lineage_tables == {
+        table.name for table in PLAY_BY_PLAY_TABLES
+    }
     totals_tables = {
         table.name
         for table in stats_tables
-        if issubclass(_mapped_class(table.name), stats_models._TotalsColumnsMixin)
+        if table.name in lineage_tables
+        and issubclass(_mapped_class(table.name), stats_models._TotalsColumnsMixin)
     }
 
     assert set(migration.LINEAGE_TABLES) == lineage_tables

@@ -88,7 +88,7 @@ written here; `F8-031` builds and loads them.
       - `features.player_season_profiles` — `player_id`, `season_id`,
         `season_type`, `metrics_definition_version`, `roles_definition_version`,
         `games`, `minutes`, `qualification_minutes`, `qualified`,
-        `position_estimate` `numeric(3,2)` in 1 to 5, `position_source`
+        `position_estimate` `numeric(5,4)` in 1 to 5, `position_source`
         (`court_share`, `listed_position`, `previous_season`),
         `position_group` (`guard`, `wing`, `big`), `offensive_role`,
         `defensive_role`, `category_scores` JSONB, `computed_at`. Unique

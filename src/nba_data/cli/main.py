@@ -26,6 +26,7 @@ from nba_data.db.session import (
     create_db_engine,
     create_session_factory,
 )
+from nba_data.domain.stat_dimensions import SeasonType
 from nba_data.scraping import current_season_catch_up
 from nba_data.scraping.backfill_manifest import (
     BackfillAcquisitionError,
@@ -161,11 +162,13 @@ backfill_app = typer.Typer(help="Controlled raw HTML backfill utilities.")
 acquisition_app = typer.Typer(help="Phase 4D-A acquisition planning utilities.")
 validation_app = typer.Typer(help="Offline data quality validation utilities.")
 ml_app = typer.Typer(help="Pre-game predictor evaluation.")
+features_app = typer.Typer(help="Generated player metrics.")
 app.add_typer(cache_app, name="cache")
 app.add_typer(backfill_app, name="backfill")
 app.add_typer(acquisition_app, name="acquisition")
 app.add_typer(validation_app, name="validate")
 app.add_typer(ml_app, name="ml")
+app.add_typer(features_app, name="features")
 console = Console()
 
 
@@ -195,6 +198,18 @@ _ML_PREDICT_MODEL_OPTION = typer.Option(
 )
 _ML_PREDICT_ARTIFACT_DIR_OPTION = typer.Option(
     Path("data/models"), "--artifact-dir", help="Directory holding the registered artifacts."
+)
+_FEATURES_SEASON_OPTION = typer.Option(
+    ..., "--season", help="Season end year, e.g. 2026 for 2025-26."
+)
+_FEATURES_SEASON_TYPE_OPTION = typer.Option(
+    SeasonType.REGULAR, "--season-type", help="Which official aggregate rows to read."
+)
+_FEATURES_OUTPUT_OPTION = typer.Option(
+    ...,
+    "--output",
+    file_okay=False,
+    help="Directory for the JSON report. Never replaces a different report.",
 )
 _ACQUISITION_OUTPUT_OPTION = typer.Option(
     None,
@@ -1108,6 +1123,40 @@ def ml_predict(
         engine.dispose()
 
     console.print_json(data=report.to_dict())
+
+
+@features_app.command("report-player-metrics")
+def features_report_player_metrics(
+    season: int = _FEATURES_SEASON_OPTION,
+    output: Path = _FEATURES_OUTPUT_OPTION,
+    season_type: SeasonType = _FEATURES_SEASON_TYPE_OPTION,
+) -> None:
+    """Compute one season's player metrics and report them; never writes the database."""
+
+    from nba_data.features.player_season_inputs import load_player_season_inputs
+    from nba_data.features.report import build_player_metrics_report
+    from nba_data.ml.artifact import ArtifactConflictError, publish_text
+
+    report_path = output / f"player-metrics-{season}-{season_type.value}.json"
+    engine = create_db_engine(get_settings())
+    try:
+        with create_session_factory(engine)() as session:
+            # The database itself refuses any write.
+            session.connection(execution_options={"postgresql_readonly": True})
+            rows = load_player_season_inputs(session, season_year=season, season_type=season_type)
+        report = build_player_metrics_report(rows, season_year=season, season_type=season_type)
+        publish_text(report_path, json.dumps(report, indent=2) + "\n")
+    except (ArtifactConflictError, OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    finally:
+        engine.dispose()
+
+    summary = _summarize_report(report, report_path)
+    # These maps already contain counts. Their lengths only count the keys.
+    for key in ("missing_family_rows", "cohort_sizes", "position_sources"):
+        summary[key] = report[key]
+    console.print_json(data=summary)
 
 
 def _refresh_planner_statistics(

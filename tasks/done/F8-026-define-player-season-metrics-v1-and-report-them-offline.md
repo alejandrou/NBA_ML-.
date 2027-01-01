@@ -183,7 +183,7 @@ metrics (`F8-040`). The API and the web.
 
 # Cross-track impact
 
-- None. Nothing is stored or served until `F8-031` and `F6-023`.
+- None.
 
 # Implementation notes
 
@@ -199,29 +199,111 @@ metrics (`F8-040`). The API and the web.
 
 # Review evidence
 
-Filled in before the card moves to `tasks/review/`.
+## Where the result differs from the card's wording
+
+- **`G` is capped at 82.** The card defines `G` as the largest `g` of any row and
+  also says 500 minutes in an 82-game season. Both cannot hold: a traded player
+  reaches 83 to 85 games in 11 of the 27 seasons, which gives 506 to 518 minutes.
+  The cap keeps 500. It decides the qualification of 25 player-seasons.
+- **The assisted share of zero makes is not a missing input.** The source leaves
+  it blank exactly where the makes are zero (verified in all 27 seasons, both
+  season types). `sce75` and `unast` count zero assisted makes there. Read
+  literally, the null rule would drop 72 of the 312 qualified players of
+  1999-2000, 59 of them bigs, from both metrics. A blank share of actual makes is
+  still `missing_input`.
+- **`pg_fg`, `pg_fg3`, `pg_ft` are FG%, 3P%, FT%**, as in the owner's study; the
+  card only said "the matching `per_game` column".
+- `docs/architecture/IMPACT_MAP.md` is outside the stated scope; it said that no
+  `features` package existed.
 
 ## Automated validation
 
-- Command:
-- Result:
+Run on 2027-01-01, the full suite as parallel groups covering all 2754 tests.
+
+| Command | Result |
+|---|---|
+| `uv run ruff check .` | passed |
+| `uv run mypy src/nba_data` | no issues, 132 files |
+| `uv run pytest` (unit, 6 groups) | 2411 passed |
+| `bash scripts/validate_database.sh` (integration, disposable PostgreSQL, dropped after) | 343 passed |
+| `uv run python scripts/validate_tasks.py` | passed |
+| `features report-player-metrics` for 2026, 2000, and the 2026 postseason | exit 0 |
+
+**The three reports** (`reports/features/f8-026/`, never committed):
+
+| | 2026 regular | 2000 regular | 2026 postseason |
+|---|---|---|---|
+| Player rows | 582 | 439 | 230 |
+| `G` used (most games) | 82 (82) | 82 (85) | 23 (23), not used |
+| Minutes to qualify | 500 | 500 | 100 |
+| Qualified | 379 | 312 | 128 |
+| Guards / wings / bigs | 143 / 93 / 143 | 121 / 74 / 117 | 44 / 38 / 46 |
+| League TS / 3P% / FT% / rim FG% | .5814 / .3596 / .7829 / .7033 | .5228 / .3530 / .7502 / .6325 | .5618 / .3476 / .7682 / .6749 |
+| Missing family rows | 0 | 0 | 0 |
+
+**Nulls above 5 % of qualified players**: only `fg3`, `corner3`, and `pg_fg3`, for
+28 players in 2000 (9.0 %) and 7 in the 2026 postseason (5.5 %); none in 2026. All
+of them attempted no three. `fg3` says `no_attempts`; the other two copy a column
+the source leaves blank and say `missing_input`.
+
+**All 27 seasons, both season types**, computed in one read-only run: no missing
+family, no row left out of a league rate. The only other qualified nulls are
+players with no free throw, no rim attempt, or no made shot.
+
+**Independent checks**, nothing committed:
+
+- The eight computed metrics recomputed in SQL for 2026 and 2000: 8168 values, no
+  difference above 0.0001.
+- Against the values the study saved from Spreadsheet Sports for 2025-26: the same
+  379 players, and the published columns are identical. `fg3` and `ft` differ by
+  up to 0.018 because the site rebuilds makes and attempts from rounded per-game
+  numbers (reproduced to 0.0005); ours use the exact totals. `unast` differs by up
+  to 0.004 and `rim_fg` by 0.001; the cause was not traced.
+
+## Branch review
+
+- The console counted keys in the coverage maps. It showed eight missing rows
+  for 2026 even though all eight families had zero missing rows. It now prints
+  the counts by family, cohort, and position source. A CLI test checks all three
+  against the file.
+- Rendering league rates inherited the caller's Decimal precision. At precision
+  three the byte comparison raised `decimal.InvalidOperation`. Quantization now
+  uses the definition's context. The same test passes with reversed input.
+- Read-only checks across 2000 to 2026 covered 18,780 aggregate rows. The
+  1,077 qualified rows with no three-point attempts account for the nulls in
+  `fg3`, `corner3`, and `pg_fg3`. PostgreSQL reproduced the position rounding
+  issue below for three qualified regular-season and two postseason rows.
+- `uv run pytest -q` passed 2,412 tests and skipped 342. The disposable
+  PostgreSQL lane (`uv run python scripts/validate_postgres_local.py`) passed
+  all 343 integration tests, including the four input-query tests. After the
+  fixes, all 182 focused tests, Ruff and mypy passed. All three reference
+  reports matched the existing files byte for byte. Season 1999 exited 1.
+
+- Second pass: 33 deliberate faults in the formulas, cohorts, ranks, query,
+  report, and command, one at a time in a scratch copy; the focused tests caught
+  all 33. `F8-030` now stores `position_estimate` as `numeric(5,4)`: with the two
+  decimals it planned, 2.3960 (four guards) and 3.5960 (one wing) would have been
+  stored as the next group's number.
 
 ## Manual happy path
 
-1.
-2.
-3.
+1. `uv run nba-data features report-player-metrics --season 2026 --output reports/features/try`
+2. Open `reports/features/try/player-metrics-2026-regular.json`; look at
+   `qualified_players`, `cohort_sizes`, and `metrics.bpm.top`.
+3. Run the same command again.
 
-Expected result:
+Expected result: 379 qualified; `bpm` led by `jokicni01` with 14.2; the second run
+exits 0 and leaves the file as it was.
 
 ## Manual sad path
 
-1.
-2.
-3.
+1. `uv run nba-data features report-player-metrics --season 1999 --output reports/features/try`
+2. Change one number in the 2026 report and run the happy-path command again.
+3. Add `--season-type play_in` to it.
 
-Expected result:
+Expected result: 1 says there are no regular aggregate rows and exits 1, writing
+nothing; 2 refuses to replace the file and exits 1; 3 is a usage error, exit 2.
 
 ## Known limitations
 
-- None.
+- The shrinkage constants are provisional until `F8-027`.

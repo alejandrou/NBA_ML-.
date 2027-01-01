@@ -32,7 +32,7 @@ src/nba_data/
     session.py
     models/
     repositories/
-  features/
+  features/          # player metrics, pure; docs/architecture/PLAYER_METRICS.md
   validation/
   cli/
 ```
@@ -198,7 +198,8 @@ Work after the read-only API, in order:
 database directly or trigger scraping. ADR 0008 chose the stack, ADR 0019 scopes
 v1, and `WEB_ARCHITECTURE.md` specifies it.
 
-**Generated metrics, rankings, and OVR** — stored in the `features` schema,
+**Generated metrics and rankings** — computed by `src/nba_data/features/` and, for
+now, only reported offline (`PLAYER_METRICS.md`). To be stored in the `features` schema,
 never mixed into cached raw source material, `core`, or official `stats` tables.
 Formula versions are recorded, assumptions and limitations documented, and
 metric generation must be leakage-safe and must never scrape live.

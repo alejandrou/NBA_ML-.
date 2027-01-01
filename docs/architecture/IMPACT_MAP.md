@@ -213,10 +213,13 @@ schema.
 - **Critical actions:** none
 - **Invariants:** read-only and GET-only; never uses `CoreRepository`; never returns ORM objects; never creates, commits, or closes its own session; never imports scraping; HTTP tests never require PostgreSQL
 
-### Future: features, metrics, and OVR
+### Generated player metrics
 
-- Nothing exists yet: no `features` schema, no `src/nba_data/features/`, no migration, no command.
-- **Docs:** `docs/architecture/SYSTEM_DESIGN.md` "Planned Direction", ADR 0008
-- **Invariants when it lands:** `features` stays separate from cached raw source
+- **Command:** `features report-player-metrics` — read-only; no `features` schema or migration yet
+- **Implementation:** `features/{dictionary,player_season_metrics,cohorts,percentiles,player_season_inputs,report}.py`
+- **Inputs / outputs:** the `stats` aggregate player tables in, one JSON report out
+- **Tests:** `test_player_season_metrics.py`, `test_metric_{cohorts,percentiles,dictionary}.py`, `test_player_season_inputs_query.py`, `test_cli_features.py`, `integration/test_player_season_inputs_postgres.py`
+- **Docs:** `docs/architecture/PLAYER_METRICS.md`
+- **Invariants:** `features` stays separate from cached raw source
   material, `core`, and official `stats`; formula versions are recorded;
   generation is leakage-safe and never scrapes live.

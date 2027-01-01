@@ -147,3 +147,34 @@ def test_a_forward_slash_root_path_passes_when_it_names_the_right_file() -> None
 @pytest.mark.unit
 def test_0013_is_a_selectable_revision() -> None:
     assert "0013_portable_lineage_checks" in preflight_migration_data.CHECKS
+
+
+class EventFeedConnection:
+    """Answers the two statements of the 0014 preflight."""
+
+    def __init__(self, nulls: int, tables: list[str]) -> None:
+        self.answers = {"core.players": [(nulls,)], "pg_class": [(name,) for name in tables]}
+
+    def execute(self, statement: TextClause, parameters: object = None) -> StubResult:
+        (rows,) = (rows for key, rows in self.answers.items() if key in statement.text)
+        return StubResult(list(rows))
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("nulls", "tables", "blockers"),
+    [
+        (0, [], ()),
+        (2, [], ("2 core.players row(s) have no basketball_reference_player_id",)),
+        (0, ["play_by_play_events"], ("stats already holds play_by_play_events",)),
+    ],
+)
+def test_0014_blocks_on_missing_keys_and_existing_event_tables(
+    nulls: int, tables: list[str], blockers: tuple[str, ...]
+) -> None:
+    check = preflight_migration_data.CHECKS["0014_game_event_feeds"]
+
+    report = check(EventFeedConnection(nulls, tables))
+
+    assert report.blockers == blockers
+    assert report.passed is (not blockers)

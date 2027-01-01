@@ -27,6 +27,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
+from urllib.parse import urlsplit
+
+from bs4 import BeautifulSoup
 
 from nba_data.config.settings import MINIMUM_SCRAPER_DELAY_SECONDS, Settings
 from nba_data.scraping.cache import HtmlCache
@@ -52,8 +55,11 @@ from nba_data.scraping.current_season_planning import (
     plan_season_page,
     plan_team_pages,
     require_as_of_in_season,
+    season_page_url,
     validate_schedule_page,
 )
+from nba_data.scraping.parsers.box_score import parse_box_score_page
+from nba_data.scraping.parsers.team_season import parse_team_season_page
 from nba_data.scraping.snapshot_cache import SnapshotCache
 
 PLACEHOLDER_USER_AGENT = str(Settings.model_fields["scraper_user_agent"].default)
@@ -209,6 +215,29 @@ class CurrentSeasonDryRunReport:
             "team_pages": pages(self.team_pages),
             "box_scores": pages(self.box_scores),
         }
+
+
+def validate_current_page(html: str, page: PlannedPage) -> None:
+    """Require the requested canonical identity and the content the loader consumes."""
+    soup = BeautifulSoup(html, "lxml")
+    canonical = soup.select_one('link[rel="canonical"]')
+    # All monthly schedules share the season canonical. The active link
+    # distinguishes a requested month from another page of the same season.
+    expected = season_page_url() if page.phase == PHASE_MONTH else page.url
+    if canonical is None or canonical.get("href") != expected:
+        raise ValueError(f"Missing or wrong canonical identity for {page.url}")
+    if page.phase == PHASE_MONTH:
+        active = soup.select_one("div.filter .current a")
+        if active is None or active.get("href") != urlsplit(page.url).path:
+            raise ValueError(f"Wrong active schedule month for {page.url}")
+    elif page.phase == PHASE_TEAM:
+        if parse_team_season_page(html).team_name is None:
+            raise ValueError(f"Missing team heading for {page.url}")
+    elif page.phase == PHASE_BOX_SCORE:
+        box = parse_box_score_page(html)
+        if (not page.game_id or not box.home or not box.visitor
+                or box.home.code != page.game_id[-3:] or box.visitor.code != page.visitor_code):
+            raise ValueError(f"Scorebox teams disagree with the schedule for {page.game_id}")
 
 
 def validate_current_season_acquisition_settings(settings: Settings) -> None:
@@ -435,6 +464,7 @@ class _Run:
             validate_html_for_cache(fetched.html)
             if page.phase in (PHASE_SEASON, PHASE_MONTH):
                 validate_schedule_page(fetched.html, page.url)
+            validate_current_page(fetched.html, page)
             if fetched.metadata is None:
                 msg = f"The client returned {page.url} without fetch metadata"
                 raise ValueError(msg)

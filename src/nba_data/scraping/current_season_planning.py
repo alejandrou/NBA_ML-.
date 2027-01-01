@@ -67,6 +67,7 @@ class PlannedPage:
     month: str | None = None
     team: str | None = None
     game_id: str | None = None
+    visitor_code: str | None = None
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -292,6 +293,7 @@ def plan_box_scores(
                     url=url,
                     month=month,
                     game_id=game.game_id,
+                    visitor_code=game.visitor_code,
                     reason=(
                         f"{game.game_date.isoformat()} {game.visitor_code} at {game.home_code}, "
                         f"scored on the latest {month} snapshot"

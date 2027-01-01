@@ -380,3 +380,77 @@ def test_a_cached_game_reloads_unchanged_after_0013(scratch_url: URL) -> None:
     finally:
         engine.dispose()
     assert _game_rows(scratch_url) == upgraded
+
+
+EVENT_FEEDS = "0014_game_event_feeds"
+
+
+@pytest.mark.integration
+def test_0014_requires_public_keys_and_round_trips(scratch_url: URL) -> None:
+    _run_ok(scratch_url, "upgrade", TARGET)
+    _seed(scratch_url, wide_path=WINDOWS_KEY, game_path=RELATIVE_KEY, player_id=None, gs=4)
+
+    refused = _alembic(scratch_url, "upgrade", EVENT_FEEDS)
+
+    assert refused.returncode != 0
+    assert "0014 refused: 1 core.players row(s)" in refused.stderr
+    assert _scalar(scratch_url, "SELECT version_num FROM alembic_version") == TARGET
+    assert _player_id_nullable(scratch_url) == "YES"
+    assert _event_tables(scratch_url) == 0
+
+    engine = create_engine(scratch_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("UPDATE core.players SET basketball_reference_player_id = 'abdulma02'")
+            )
+    finally:
+        engine.dispose()
+    lineage = _lineage(scratch_url)
+
+    _run_ok(scratch_url, "upgrade", EVENT_FEEDS)
+    assert (_player_id_nullable(scratch_url), _event_tables(scratch_url)) == ("NO", 4)
+    _run_ok(scratch_url, "downgrade", TARGET)
+    assert (_player_id_nullable(scratch_url), _event_tables(scratch_url)) == ("YES", 0)
+    _run_ok(scratch_url, "upgrade", EVENT_FEEDS)
+    assert (_player_id_nullable(scratch_url), _event_tables(scratch_url)) == ("NO", 4)
+    assert _lineage(scratch_url) == lineage
+
+
+@pytest.mark.integration
+def test_a_0014_refusal_also_undoes_0013_in_the_same_upgrade(scratch_url: URL) -> None:
+    """`nba` is upgraded from 0012 in one command: it must not stop half way."""
+    _run_ok(scratch_url, "upgrade", BEFORE)
+    _seed(scratch_url, wide_path=WINDOWS_PATH, game_path=RELATIVE_PATH, player_id=None, gs=4)
+    lineage = _lineage(scratch_url)
+
+    assert _alembic(scratch_url, "upgrade", EVENT_FEEDS).returncode != 0
+
+    assert _scalar(scratch_url, "SELECT version_num FROM alembic_version") == BEFORE
+    assert _lineage(scratch_url) == lineage
+
+
+@pytest.mark.integration
+def test_0014_stops_at_a_table_it_did_not_create(scratch_url: URL) -> None:
+    _run_ok(scratch_url, "upgrade", TARGET)
+    engine = create_engine(scratch_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE TABLE stats.play_by_play_events (note text)"))
+            connection.execute(text("INSERT INTO stats.play_by_play_events VALUES ('mine')"))
+    finally:
+        engine.dispose()
+
+    assert _alembic(scratch_url, "upgrade", EVENT_FEEDS).returncode != 0
+
+    assert _scalar(scratch_url, "SELECT version_num FROM alembic_version") == TARGET
+    assert _scalar(scratch_url, "SELECT note FROM stats.play_by_play_events") == "mine"
+    assert (_player_id_nullable(scratch_url), _event_tables(scratch_url)) == ("YES", 1)
+
+
+def _event_tables(url: URL) -> object:
+    return _scalar(
+        url,
+        "SELECT count(*) FROM information_schema.tables "
+        "WHERE table_schema = 'stats' AND table_name LIKE 'play\\_by\\_play\\_%'",
+    )

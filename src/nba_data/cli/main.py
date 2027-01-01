@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+import psycopg
 import typer
 from rich.console import Console
 from sqlalchemy import Engine
@@ -25,6 +26,7 @@ from nba_data.db.session import (
     create_db_engine,
     create_session_factory,
 )
+from nba_data.scraping import current_season_catch_up
 from nba_data.scraping.backfill_manifest import (
     BackfillAcquisitionError,
     ManifestValidationError,
@@ -44,6 +46,7 @@ from nba_data.scraping.current_season_acquisition import (
     validate_settings_within_manifest_policy as validate_settings_within_current_season_policy,
 )
 from nba_data.scraping.current_season_manifest import (
+    MAX_BOX_SCORES_PER_RUN,
     CurrentSeasonManifestError,
     load_current_season_manifest,
 )
@@ -91,6 +94,7 @@ from nba_data.scraping.loaders.current_season_identity import (
     CurrentSeasonLoadError,
     run_current_season_identity,
 )
+from nba_data.scraping.loaders.espn_play_by_play import FIRST_SEASON_END_YEAR, load_season
 from nba_data.scraping.nba_team_season_acquisition import (
     NbaTeamSeasonAcquisitionConfigurationError,
     NbaTeamSeasonAcquisitionStopped,
@@ -126,7 +130,11 @@ from nba_data.scraping.player_page_acquisition import (
     validate_player_page_acquisition_settings,
 )
 from nba_data.scraping.player_page_cache import PlayerCacheRootNotFoundError
-from nba_data.scraping.snapshot_cache import SnapshotCache, SnapshotCacheError
+from nba_data.scraping.snapshot_cache import (
+    CURRENT_SEASON_END_YEAR,
+    SnapshotCache,
+    SnapshotCacheError,
+)
 from nba_data.validation.game_pilot import (
     build_game_pilot_validation_report,
     known_player_ids_from_cache,
@@ -141,6 +149,7 @@ from nba_data.validation.play_by_play_cache import (
     PlayByPlayCacheCheckError,
     check_play_by_play_cache,
 )
+from nba_data.validation.play_by_play_store import audit_play_by_play
 from nba_data.validation.stats_coverage import (
     build_stats_coverage_artifact,
     write_stats_coverage_artifact,
@@ -1596,6 +1605,94 @@ def _require_current_season_load_allowed(approved: bool, database_url: str) -> N
         raise typer.Exit(code=1) from exc
 
 
+_PLAY_BY_PLAY_SEASON_OPTION = typer.Option(
+    ..., "--season", help="Season end year; repeat for several. Each is one transaction."
+)
+_PLAY_BY_PLAY_CONTAINER_OPTION = typer.Option(
+    ..., "--source-container", help="Local container holding the restored ESPN archive."
+)
+_PLAY_BY_PLAY_ARCHIVE_OPTION = typer.Option(
+    ...,
+    "--archive-sha256",
+    help="SHA-256 of the dump that archive was restored from, recorded on every feed. "
+    "Only its format is checked here.",
+)
+
+
+@backfill_app.command("play-by-play")
+def backfill_play_by_play(
+    season: list[int] = _PLAY_BY_PLAY_SEASON_OPTION,
+    source_container: str = _PLAY_BY_PLAY_CONTAINER_OPTION,
+    archive_sha256: str = _PLAY_BY_PLAY_ARCHIVE_OPTION,
+    execute_approved: bool = typer.Option(
+        False,
+        "--execute-approved-play-by-play-backfill",
+        help="Required explicit approval to write event feeds to DATABASE_URL.",
+    ),
+    output: Path | None = _ACQUISITION_OUTPUT_OPTION,
+) -> None:
+    """Load event feeds from a restored local archive, one transaction per season, offline."""
+
+    if not execute_approved:
+        raise typer.BadParameter(
+            "Refusing play-by-play backfill without --execute-approved-play-by-play-backfill"
+        )
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", source_container):
+        raise typer.BadParameter("--source-container must be a container name")
+    if not re.fullmatch(r"[0-9a-f]{64}", archive_sha256):
+        raise typer.BadParameter("--archive-sha256 must be 64 lowercase hexadecimal digits")
+    if any(not FIRST_SEASON_END_YEAR <= year <= CURRENT_SEASON_END_YEAR for year in season):
+        raise typer.BadParameter(
+            f"--season must be between {FIRST_SEASON_END_YEAR} and {CURRENT_SEASON_END_YEAR}"
+        )
+    settings = get_settings()
+    _require_write_target(settings.database_url)
+    cache = HtmlCache(settings.scraper_cache_dir)
+    reports: list[dict[str, object]] = []
+    error: str | None = None
+    with _locked_load(settings) as bind:
+        if not isinstance(bind, Connection):
+            raise typer.BadParameter("The event feeds require PostgreSQL")
+        for year in sorted(set(season)):
+            try:
+                with bind.begin():
+                    result = load_season(bind, source_container, year, archive_sha256, cache)
+            except (OSError, RuntimeError, ValueError, SQLAlchemyError, psycopg.Error) as exc:
+                # COPY uses the driver directly, so its errors arrive unwrapped. This season
+                # rolled back whole; the seasons before it are committed.
+                error = f"Season {year} rolled back: {exc}"
+                break
+            reports.append({"season": year, **result})
+            typer.echo(
+                f"Committed season {year}: {result['added']} added, "
+                f"{result['reactivated']} reactivated, {result['unchanged']} unchanged",
+                err=True,
+            )
+        if any(report["added"] for report in reports):
+            _refresh_planner_statistics(bind)
+    _print_and_optionally_write_json(
+        {"completed": error is None, "error": error, "seasons": reports}, output
+    )
+    if error is not None:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(code=1)
+
+
+@validation_app.command("play-by-play")
+def validate_play_by_play(output: Path | None = _ACQUISITION_OUTPUT_OPTION) -> None:
+    """Audit the stored event feeds read-only; report the lineup gate without enforcing it."""
+
+    engine = create_db_engine(get_settings())
+    try:
+        with engine.connect() as connection:
+            report = audit_play_by_play(connection)
+    finally:
+        engine.dispose()
+    _print_and_optionally_write_json(report, output)
+    if not report["passed"]:
+        raise typer.Exit(code=1)
+
+
 @backfill_app.command("current-season-identity")
 def backfill_current_season_identity(
     season: int = _CURRENT_SEASON_OPTION,
@@ -1736,6 +1833,96 @@ def acquisition_acquire_current_season(
         raise typer.Exit(code=1) from exc
 
     _print_and_optionally_write_json(report.to_dict(), output)
+
+
+_CATCH_UP_OUTPUT_OPTION = typer.Option(
+    ..., "--output", help="New batch manifest path; an existing file is never replaced."
+)
+_CATCH_UP_BATCH_SIZE_OPTION = typer.Option(
+    MAX_BOX_SCORES_PER_RUN, "--batch-size", help="Oldest missing box scores to list, 1 to 150."
+)
+
+
+@acquisition_app.command("plan-current-season-catch-up")
+def plan_current_season_catch_up(
+    output: Path = _CATCH_UP_OUTPUT_OPTION, batch_size: int = _CATCH_UP_BATCH_SIZE_OPTION
+) -> None:
+    """Draft one batch of the oldest scored games with no archived box score, offline."""
+
+    settings = get_settings()
+    try:
+        plan = current_season_catch_up.draft(
+            SnapshotCache(settings.scraper_snapshot_dir),
+            HtmlCache(settings.scraper_cache_dir),
+            batch_size,
+        )
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with output.open("x", encoding="utf-8") as handle:
+            json.dump(plan, handle, indent=2)
+            handle.write("\n")
+    except (OSError, ValueError, SnapshotCacheError, CacheMetadataError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    console.print_json(data={"output": str(output), **plan["backlog_at_draft"]})
+
+
+@acquisition_app.command("dry-run-current-season-catch-up")
+def dry_run_current_season_catch_up(
+    manifest_path: Path, output: Path | None = _ACQUISITION_OUTPUT_OPTION
+) -> None:
+    """Check a batch against the latest snapshots and cache, offline. Accepts a draft."""
+
+    try:
+        report = current_season_catch_up.run_batch(manifest_path, get_settings(), live=False)
+        _reserve_report_output(output)
+    except (OSError, ValueError, SnapshotCacheError, CacheMetadataError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    _publish_reserved_report(report, output)
+
+
+@acquisition_app.command("acquire-current-season-catch-up")
+def acquire_current_season_catch_up(
+    manifest_path: Path,
+    owner_approved: bool = typer.Option(
+        False, "--owner-approved", help="Confirm the owner instructed this run."
+    ),
+    execute_approved_manifest: bool = typer.Option(
+        False, "--execute-approved-manifest", help="Confirm this manifest is the approved one."
+    ),
+    max_fetches: int | None = typer.Option(
+        None, "--max-fetches", help="Lower this run's request budget."
+    ),
+    output: Path | None = _ACQUISITION_OUTPUT_OPTION,
+) -> None:
+    """Acquire one approved batch live, cache-first, stopping at the first failure."""
+
+    if not owner_approved or not execute_approved_manifest:
+        typer.echo(
+            "Refusing live acquisition without --owner-approved and --execute-approved-manifest",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    try:
+        report = current_season_catch_up.run_batch(
+            manifest_path,
+            get_settings(),
+            live=True,
+            max_fetches=max_fetches,
+            before_requests=lambda: _reserve_report_output(output),
+        )
+    except (
+        GameSeasonAcquisitionConfigurationError,
+        OSError,
+        ValueError,
+        SnapshotCacheError,
+        CacheMetadataError,
+    ) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    _publish_reserved_report(report, output)
+    if report["stopped_reason"] not in (None, "max_fetches"):
+        raise typer.Exit(code=1)
 
 
 def _write_game_season_draft(plan: GameSeasonPlan, season: int, output: Path | None) -> None:

@@ -3,7 +3,8 @@
 The counts and quarantines are those of the F8-006 and F8-018 loads
 (`docs/validation/GAME_DATASET_ACQUISITION.md`). A season that does not match
 exactly stops the evaluation: scoring a partial season would still produce a
-result, and a misleading one.
+result, and a misleading one. A game on a season's quarantine list may be stored or
+absent, because the loader now accepts small source errors. No other may be absent.
 """
 
 from __future__ import annotations
@@ -20,12 +21,12 @@ class SeasonInventory:
     # Regular-season games the league played.
     regular_season: int
     cup_finals: int = 0
-    # Regular-season source errors, documented and never loaded.
+    # Regular-season source errors, documented, and absent from `nba` since those loads.
     quarantined: tuple[str, ...] = ()
 
-    @property
-    def usable_regular_season(self) -> int:
-        return self.regular_season - len(self.quarantined)
+    def expected_regular_season(self, stored: Iterable[str] = ()) -> int:
+        """The games that must be scored, given which documented ones are stored."""
+        return self.regular_season - len(set(self.quarantined).difference(stored))
 
 
 GAME_INVENTORY: Mapping[int, SeasonInventory] = {
@@ -65,7 +66,7 @@ def inventory_problems(
             problems.append(f"season {season} has no inventory")
             continue
         for label, game_type, count in (
-            ("regular-season", GAME_TYPE_REGULAR_SEASON, expected.usable_regular_season),
+            ("regular-season", GAME_TYPE_REGULAR_SEASON, expected.expected_regular_season(ids)),
             ("Cup final", GAME_TYPE_CUP_FINAL, expected.cup_finals),
         ):
             if found[season, game_type] != count:
@@ -73,7 +74,4 @@ def inventory_problems(
                     f"season {season}: {found[season, game_type]} scored {label} games, "
                     f"expected {count}"
                 )
-        loaded = sorted(ids.intersection(expected.quarantined))
-        if loaded:
-            problems.append(f"season {season}: quarantined games are loaded: {loaded}")
     return problems

@@ -99,9 +99,9 @@ written here; `F8-031` builds and loads them.
         `all_nba` and `all_defensive` have `team_number` only, the rest have
         `vote_rank` only. Unique `(player_id, season_id, definition_version,
         award)`.
-- [x] **Revision number**: the next free one when the card starts (0014 today;
-      `F8-015` or `F8-025` may take it first), with `down_revision` set to the
-      head on `origin/main`.
+- [x] **Revision number**: the next free one when the card starts (`0015` once
+      F8-046's `0014` merges), with `down_revision` set to the head on
+      `origin/main`.
 - [x] **No stored season on the values table beyond `season_id`**, and no
       composite key into `core.player_seasons`: `core` is not changed by this
       card.

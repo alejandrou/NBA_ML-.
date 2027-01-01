@@ -463,6 +463,11 @@ def test_a_documented_quarantine_is_allowed_and_reported(league: list[TeamGameRe
     assert report["dataset"]["skipped_target_game_ids"] == [victim.game_id]
     assert victim.game_id not in report["dataset"]["game_ids_by_season"]["2022"]
 
+    stored = run_evaluation(_reader(league), replace(SMALL_PLAN, inventory=inventory)).report
+
+    assert stored["dataset"]["skipped_target_game_ids"] == []
+    assert victim.game_id in stored["dataset"]["game_ids_by_season"]["2022"]
+
 
 def test_a_changed_history_between_selection_and_the_test_is_refused(
     league: list[TeamGameRecord],

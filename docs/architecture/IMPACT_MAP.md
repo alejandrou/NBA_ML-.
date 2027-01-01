@@ -178,21 +178,26 @@ schema.
 
 ### Database
 
-- **Implementation:** `db/base.py`, `db/session.py`, `db/models/{core,stats,ml}.py`, `db/repositories/{core,stats}.py`, `alembic/env.py`
-- **Schemas:** `core` (8 tables, `core.games` among them), `stats` (35 wide tables:
+- **Implementation:** `db/base.py`, `db/session.py`, `db/models/{core,stats,play_by_play,ml}.py`, `db/repositories/{core,stats}.py`, `alembic/env.py`
+- **Schemas:** `core` (8 tables, `core.games` among them), `stats` (39 wide tables:
   33 season-grain tables in 4 families — `player_season_*` 8,
   `player_team_season_*` 9, `player_postseason_*` 8, `player_team_postseason_*`
   8; 16 of the 33 are postseason — plus the per-game `team_game_totals` and
-  `player_game_totals`), `ml` (2 tables: `model_versions`, `predictions`, written
+  `player_game_totals`, and 4 event-feed tables `play_by_play_*`), `ml` (2 tables: `model_versions`, `predictions`, written
   only by `nba-data ml register-model`, `ml predict`, and `ml activate`). There is **no
   `features` schema yet.**
 - **Game grain:** `core.games` (identity, schedule, status — no score),
   `stats.team_game_totals` (the result is its `pts`), `stats.player_game_totals`
-  (every line, absences included), added by `0009_games_and_box_scores`. No
-  loader writes them yet.
-- **Migrations:** `0001_initial_raw_core` → `0002_core_team_player_season` → `0003_stats_wide_tables` → `0004_player_season_source_team_code` → `0005_postseason_stats_tables` → `0006_synthetic_team_codes` → `0007_team_bref_id_not_null` → `0008_drop_raw_schema` → `0009_games_and_box_scores` → `0010_drop_redundant_team_index` → `0011_drop_player_slug` → `0012_ml_predictions`
-- **Commands:** `bash scripts/validate_database.sh` (disposable PostgreSQL validation); `uv run python scripts/preflight_migration_data.py --database-url <target>` (read-only, defaults to `0007`/`0008` only; repeated `--revision` selects checks for `0007`, `0008`, `0010`, `0011`, `0012`; unsupported selections fail and omitted revisions are unassessed). `uv run python scripts/backup_database.py create --database nba --destination <off-disk-directory>` creates a dated dump/assets snapshot with per-file SHA-256 verification; see `docs/validation/BACKUP_AND_RESTORE.md`.
-- **Tests:** `test_core_models.py`, `test_stats_models.py`, `test_game_models.py`, `test_stats_repositories.py`, `tests/integration/test_team_season_loader_postgres.py`, `tests/integration/test_game_schema_postgres.py`
+  (every line, absences included), added by `0009_games_and_box_scores`.
+  Written by `backfill games` and `backfill current-season-games`.
+- **Event feeds:** `play_by_play_feeds` (one current version per game, with its
+  provenance and reconciliation), `play_by_play_events`,
+  `play_by_play_participants`, `play_by_play_period_lineups`, added by
+  `0014_game_event_feeds` and written only by `nba-data backfill play-by-play`.
+  Provenance is per feed; these four have no `cache_path`.
+- **Migrations:** `0001_initial_raw_core` → `0002_core_team_player_season` → `0003_stats_wide_tables` → `0004_player_season_source_team_code` → `0005_postseason_stats_tables` → `0006_synthetic_team_codes` → `0007_team_bref_id_not_null` → `0008_drop_raw_schema` → `0009_games_and_box_scores` → `0010_drop_redundant_team_index` → `0011_drop_player_slug` → `0012_ml_predictions` → `0013_portable_lineage_checks` → `0014_game_event_feeds`
+- **Commands:** `bash scripts/validate_database.sh` (disposable PostgreSQL validation); `uv run python scripts/preflight_migration_data.py --database-url <target>` (read-only, defaults to `0007`/`0008` only; repeated `--revision` selects checks for `0007`, `0008`, `0010`, `0011`, `0012`, `0013`, `0014`; unsupported selections fail and omitted revisions are unassessed). `uv run python scripts/backup_database.py create --database nba --destination <off-disk-directory>` creates a dated dump/assets snapshot with per-file SHA-256 verification; see `docs/validation/BACKUP_AND_RESTORE.md`.
+- **Tests:** `test_core_models.py`, `test_stats_models.py`, `test_game_models.py`, `test_event_feed_models.py`, `test_stats_repositories.py`, `tests/integration/test_team_season_loader_postgres.py`, `tests/integration/test_game_schema_postgres.py`, `tests/integration/test_play_by_play_postgres.py`
 - **Docs:** `docs/architecture/SYSTEM_DESIGN.md` (loader invariants and natural keys), `docs/architecture/OFFICIAL_STATS_SCHEMA.md`
 - **Critical actions:** applying a migration to a shared, persistent, or production-like database
 - **Invariants:** cached raw source material, `core`, official `stats`, and future

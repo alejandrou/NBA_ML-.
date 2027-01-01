@@ -1,0 +1,30 @@
+{
+  "manifest_id": "F8-046-NBA_2027-current-season-refresh-20261231",
+  "kind": "current_season_refresh",
+  "status": "approved",
+  "approved_by_owner": true,
+  "approved_at": "2026-12-31T20:35:14.943875+00:00",
+  "approval_basis": "Owner explicitly approved the season 2027 manifest and one refresh as of 2026-12-31. Subsequent runs require a new instruction.",
+  "scope": {
+    "season_end_year": 2027,
+    "max_schedule_pages_per_run": 20,
+    "max_team_pages_per_run": 30,
+    "max_box_scores_per_run": 150
+  },
+  "rule": [
+    "The season schedule page, every run.",
+    "Month pages the latest season snapshot links: the month of --as-of, the next one, any earlier month whose latest snapshot shows a game dated before --as-of without a score, and any month never fetched.",
+    "The season's 30 team pages, only while they have no snapshot.",
+    "Box scores of games with a score in the latest month snapshots and no archived box score."
+  ],
+  "acquisition_policy": {
+    "cache_first": true,
+    "sequential": true,
+    "stop_on_first_failure": true,
+    "requests_per_minute": 10,
+    "max_requests_per_minute": 20,
+    "snapshot_write_target": "SnapshotCache .html.gz",
+    "archive_write_target": "HtmlCache .html.gz"
+  },
+  "drafted_at": "2026-12-31T20:35:14.943875+00:00"
+}

@@ -407,6 +407,25 @@ def test_a_conflicting_change_to_a_final_row_fails_the_run_and_writes_nothing(
 
 
 @pytest.mark.unit
+def test_a_final_score_that_moves_by_a_point_is_a_warning_and_keeps_the_stored_one(
+    session: Session, store: Store
+) -> None:
+    played = _played(OCT_24)
+    store.publish([played, OCT_25], [NOV_2])
+    store.box_score(OCT_24)
+    store.run(session)
+
+    assert played.visitor_points is not None
+    store.publish([replace(played, visitor_points=played.visitor_points + 1), OCT_25], [NOV_2])
+    report = store.run(session)
+
+    assert not report.run_failed and not report.conflicts
+    assert [issue["code"] for issue in report.warnings[OCT_24.game_id]] == ["score_differs"]
+    stored = session.scalars(select(TeamGameTotals.pts).where(~TeamGameTotals.is_home)).one()
+    assert stored == played.visitor_points
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize(
     ("october", "reason"),
     [

@@ -154,7 +154,7 @@ bumps `FEATURE_DEFINITION_VERSION`.
   each window (45 values). A difference with either side `None` is `None`. The
   row carries no result of the target game.
 - **Known limitation.** The 7 source-error games F8-006 quarantined are absent
-  from `core.games`. For both teams of each one, rest before the next game can
+  from `core.games` (the loader has accepted them since 2027-01-01, but they are not loaded). For both teams of each one, rest before the next game can
   be overestimated (up to the cap) and a back-to-back hidden, seven-day counts
   understated while it is in the window, and Elo skips it, which shifts later
   ratings.
@@ -267,7 +267,7 @@ Rules:
 
 | Proposed table | Grain and content |
 |---|---|
-| `stats.play_by_play_feeds` | One version of a game feed: provider, hash, cache, acquisition/publication dates, parser version |
+| `stats.play_by_play_feeds` | One version of a game feed: provider, external id, source archive, content hash, adapter version, reconciliation |
 | `stats.play_by_play_events` | One event in that feed: original id and order, period, clock, type/subtype, team, score, description |
 | `stats.play_by_play_participants` | Event participants and observed role: shooter, assister, rebounder, substitution |
 
@@ -285,7 +285,7 @@ runs from the cached pages, so no migration comes before the result.
 **Revised 2026-11-16 (owner):** play-by-play is a data product. The three
 `stats.play_by_play_*` tables are built and loaded into `nba` for 2014–15 to
 2025–26 whatever the evaluation finds, with period-start lineups and a
-reconciliation status per game (`F8-044`, decided 2026-11-29); only the
+reconciliation status per game (`F8-046`, revision `0014`); only the
 `features.*` tables stay conditional on it (`F8-015`).
 
 ### Derived data and models
@@ -403,7 +403,7 @@ five seasons, selected over Elo and boosting by that rule. Test log loss 0.6012
 against the home-rate baseline's 0.6874, so Stage 5 goes ahead. Details in
 `docs/ml/TEAM_PREDICTOR_EVALUATION.md`.
 
-### Stage 4 — players and play-by-play (`F8-009`, `F8-041` to `F8-045`, `F8-015`)
+### Stage 4 — players and play-by-play (`F8-009`, `F8-041`, `F8-046`, `F8-015`)
 
 Add pre-game rotation and individual variables first, then play-by-play:
 possessions, team profiles, regularized impact. Compare team → team + players →
@@ -453,7 +453,16 @@ play-by-play loaded, `F8-015`'s evaluation covers it. `F8-015` keeps only the
 model part, after `F8-009` fixes its incumbent (`team-player-pregame-v1` if
 selected, otherwise `team-pregame-v1`).
 
-### Stage 5 — local query (`F6-020`, `F8-010`, `F6-021`, `F7-005`; current-season data in `F8-012` to `F8-014` and `F8-008`)
+**Revised 2027-01-01 (`F8-046`):** the data part is one card, and its events come
+from a local ESPN archive instead of 14,400 requests (ADR 0020, second
+amendment). The v5 rehearsal loaded 14,435 games and reconciled 12,907.
+Across all published plus-minus lines, 5,423 of 306,773 failed (1.768 %), so
+**the lineup gate passes** and impact features can proceed after the lineup-free
+ones. From 2019–20 on, the span the `last_5` window needs, 0.98 % fail. The five
+seasons before fail 2.83 % on their own. Results and conditions:
+`docs/validation/PLAY_BY_PLAY_ARCHIVE.md`.
+
+### Stage 5 — local query (`F6-020`, `F8-010`, `F6-021`, `F7-005`; current-season data in `F8-012` to `F8-014` and `F8-046`)
 
 `GET /api/v1/games` (filter by date and teams) and
 `GET /api/v1/games/{game_id}/prediction`: teams, scheduled start, complementary

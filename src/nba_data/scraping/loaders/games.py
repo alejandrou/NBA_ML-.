@@ -33,6 +33,11 @@ from sqlalchemy.orm import Session
 
 from nba_data.db.repositories.games import FinalGameVenue, GameRepository, TeamSeasonKey
 from nba_data.domain.cache_key import require_cache_key
+from nba_data.domain.source_tolerance import (
+    MAX_STAT_DIFFERENCE,
+    MAX_TEAM_SECONDS_DIFFERENCE,
+    scores_agree,
+)
 from nba_data.scraping.parsers.box_score import (
     COUNTING_STATS,
     GAME_TYPE_CUP_FINAL,
@@ -76,6 +81,10 @@ QUARANTINE_MINUTES_MISMATCH = "minutes_mismatch"
 QUARANTINE_GAME_ID_MISMATCH = "game_id_mismatch"
 QUARANTINE_INVALID_VALUES = "invalid_box_score_values"
 
+# A source slip within `domain/source_tolerance.py`: the game loads as published.
+WARNING_SCORE_DIFFERS = "score_differs"
+WARNING_PLAYER_SUMS_DIFFER = "player_sums_differ"
+WARNING_MINUTES_DIFFER = "minutes_differ"
 WARNING_LINE_SCORE_UNREADABLE = "line_score_unreadable"
 WARNING_LINE_SCORE_DISAGREES = "line_score_disagrees"
 WARNING_CUP_FINAL_PLUS_MINUS_ZEROS = "cup_final_plus_minus_zeros"
@@ -342,7 +351,10 @@ def check_game(
         scores["team_totals"] = (visitor.totals.get("pts"), home.totals.get("pts"))
     if len(set(scores.values())) != 1 or None in scores["schedule"] + scores["scorebox"]:
         detail = "; ".join(f"{source} {pair}" for source, pair in scores.items())
-        quarantine.append(GameIssue(QUARANTINE_SCORE_MISMATCH, detail))
+        if scores_agree(list(scores.values())):
+            warnings.append(GameIssue(WARNING_SCORE_DIFFERS, detail))
+        else:
+            quarantine.append(GameIssue(QUARANTINE_SCORE_MISMATCH, detail))
     else:
         visitor_points, home_points = scores["scorebox"]
         if visitor_points == home_points:
@@ -354,7 +366,11 @@ def check_game(
         if (problem := player_totals_problem(team)) is not None
     ]
     if sum_problems:
-        quarantine.append(GameIssue(QUARANTINE_PLAYER_SUM_MISMATCH, "; ".join(sum_problems)))
+        detail = "; ".join(sum_problems)
+        if any(player_totals_problem(team, MAX_STAT_DIFFERENCE) for team in (visitor, home)):
+            quarantine.append(GameIssue(QUARANTINE_PLAYER_SUM_MISMATCH, detail))
+        else:
+            warnings.append(GameIssue(WARNING_PLAYER_SUMS_DIFFER, detail))
 
     invalid_values = []
     for team in (visitor, home):
@@ -391,15 +407,24 @@ def check_game(
     if without_seconds:
         quarantine.append(GameIssue(QUARANTINE_PLAYED_WITHOUT_SECONDS, ", ".join(without_seconds)))
 
-    minute_problems = [
-        f"{team.code}: {problem}"
+    timed = [
+        team
         for team in (visitor, home)
         if team.totals_seconds is not None
         and all(line.seconds_played is not None for line in team.played_lines)
-        and (problem := minutes_problem(team, schedule.overtime_periods)) is not None
+    ]
+    overtimes = schedule.overtime_periods
+    minute_problems = [
+        f"{team.code}: {problem}"
+        for team in timed
+        if (problem := minutes_problem(team, overtimes)) is not None
     ]
     if minute_problems:
-        quarantine.append(GameIssue(QUARANTINE_MINUTES_MISMATCH, "; ".join(minute_problems)))
+        detail = "; ".join(minute_problems)
+        if any(minutes_problem(team, overtimes, MAX_TEAM_SECONDS_DIFFERENCE) for team in timed):
+            quarantine.append(GameIssue(QUARANTINE_MINUTES_MISMATCH, detail))
+        else:
+            warnings.append(GameIssue(WARNING_MINUTES_DIFFER, detail))
 
     listed = [
         player

@@ -30,7 +30,6 @@ def list_players(session: Session, *, offset: int, limit: int) -> list[Player]:
     """Return one deterministic page of publishable players without changing the Session."""
     statement = (
         select(Player)
-        .where(Player.basketball_reference_player_id.is_not(None))
         .order_by(
             portable_name_order(session, Player.full_name).asc(),
             Player.basketball_reference_player_id.asc(),
@@ -46,7 +45,6 @@ def count_players(session: Session) -> int:
     statement = (
         select(func.count())
         .select_from(Player)
-        .where(Player.basketball_reference_player_id.is_not(None))
     )
     return int(session.scalar(statement) or 0)
 

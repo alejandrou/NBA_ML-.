@@ -4,7 +4,7 @@
 
 Accepted, 2026-09-23, by F8-001. A no-go from the F8-001 pilot
 (`docs/validation/PER_GAME_ACQUISITION_PILOT.md`) reopens it. Amended 2026-11-06
-— see *Amendment*.
+and 2027-01-01 — see the two *Amendment* sections.
 
 ## Context
 
@@ -91,3 +91,24 @@ boxes and logged substitutions reproduced published plus-minus
 (`docs/validation/PER_GAME_ACQUISITION_PILOT.md`). If that inference fails on
 the acquired games, the question goes back to the owner; it never falls back to
 NBA.com on its own.
+
+## Amendment — 2027-01-01 (F8-046)
+
+**Historical play-by-play comes from a local ESPN archive the owner supplied**,
+not from `/boxscores/pbp/` pages. Everything else in this decision stands:
+schedules, results and box scores are Basketball Reference's, and its ids stay
+the only identity in `core`.
+
+- **Why.** The archive already holds every selected game of 2014–15 to 2025–26.
+  The same coverage from Basketball Reference is about 14,400 requests and 25
+  hours.
+- **Identity.** This is the second provider the *Consequences* foresaw. Its ids
+  never enter `core`: a feed keeps its external game id and an event its external
+  actor ids. A game is matched by date, both teams and both final scores. A
+  player is matched by the box line of a game both sources describe, never by
+  name alone; an actor that cannot be matched stays unresolved.
+- **Authority.** Official scores, minutes and plus-minus remain Basketball
+  Reference's. The feed is measured against them and never corrects them.
+- **Cost.** The archive is a snapshot taken on 2026-12-19. New games need another
+  export or a separate, approved source. The Basketball Reference route stays
+  built and unused (`docs/validation/PLAY_BY_PLAY_ACQUISITION.md`).

@@ -222,8 +222,13 @@ games, 28,870 team rows, 474,309 player rows (32.9 a game), and 2,693 players
 
 Each page's own player rows disagree with its team-total row. This was checked
 by a second, independent parse of the cached HTML, which gives the same numbers.
-The minutes rule allows half a second of rounding per played line (F8-005). They
-stay quarantined.
+The minutes rule allowed half a second of rounding per played line (F8-005), so these
+loads refused them, and `nba` does not hold them.
+
+**Since 2027-01-01 (F8-046) small differences load with a warning** (`BUSINESS_RULES.md`,
+*Loading finished games*). All seven are within the new limits, so the next
+`backfill games` of their seasons would add them. Reload those seasons' play-by-play
+afterwards. The predictor's evaluation accepts either state.
 
 | Game | Code | The page |
 |---|---|---|
@@ -372,8 +377,8 @@ Remove-Item Env:DATABASE_URL
 ```
 
 Run every command in the same shell as the check, and clear the override
-afterwards. Expect the backfill to exit 1 with exactly the seven quarantines
-above until the source pages change.
+afterwards. Since 2027-01-01 the seven games above load with a warning, so expect
+exit 0.
 
 This procedure never targets `nba`. Loading `nba` is F8-018 ("Persistent
 database" above): its own commands, from merged `origin/main`, on a new

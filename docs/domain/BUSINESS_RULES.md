@@ -271,10 +271,10 @@ transaction, so the other games still load.
 | `unknown_game_type` | the heading names no known type (regular season, play-in, playoffs, Cup final) |
 | `missing_team_season` | either team has no `core.team_seasons` row in the game's season |
 | `team_mismatch` | the box score's teams differ from the schedule's, or from the home code in the game id, or the scorebox names no two teams |
-| `score_mismatch` | the schedule, the scorebox, and the team totals' `pts` do not all agree, or the schedule or scorebox score is blank |
+| `score_mismatch` | the schedule, the scorebox, and the team totals' `pts` differ beyond the limits below, or the schedule or scorebox score is blank |
 | `tied_score` | the final score is tied |
 | `missing_team_totals` | a team total has no `pts` or no minutes |
-| `player_sum_mismatch` | a counter on the played lines does not sum to the team total, or is blank on a line or the total; `tov` may exceed the lines by the team's own turnovers, never fall short |
+| `player_sum_mismatch` | a counter on the played lines misses the team total beyond the limits below, or is blank on a line or the total; the `tov` total may exceed the lines by the team's own turnovers |
 | `unknown_participation` | a line's participation is not one of the seven stored values, or an absence carries no reason text |
 | `played_without_seconds` | a played line has no minutes |
 | `duplicate_player` | a player is listed twice in one game (two lines, or a line and an inactive entry) |
@@ -282,20 +282,30 @@ transaction, so the other games still load.
 | `unreadable_start_time` | the schedule's start time is neither blank nor `h:mm` + `a`/`p` |
 | `box_score_unreadable` | the box score parser reported an issue no other gate judges, such as a player row without a player link |
 | `game_id_mismatch` | the game id's date differs from the schedule date |
-| `minutes_mismatch` | team minutes differ from the schedule's game length, or player seconds differ beyond half a second per played line |
+| `minutes_mismatch` | team minutes differ from the schedule's game length, or player seconds miss it beyond the limits below |
 | `invalid_box_score_values` | attendance, seconds, or a counting stat is negative |
 
-These are the pilot's reconciliation rules (`validation/game_pilot.py`): the
-`player_sum_mismatch` gate is the same function as the pilot's
-`player_sums_match_totals` check.
+**Small source errors load with a warning** (owner, 2027-01-01). The source makes
+mistakes, and a slip of a few seconds or one rebound does not spoil a finished
+game. Within these limits (`domain/source_tolerance.py`) the game loads exactly as
+published:
+
+| Warning | What may differ |
+|---|---|
+| `score_differs` | one team's final by up to 2 points between places that publish it, if all name the same winner; the box score's team total is stored |
+| `player_sums_differ` | any counter by up to 2 between a team and its players |
+| `minutes_differ` | a team's player minutes by up to 2 minutes of the 240 |
+
+Larger gaps stay refused, because a page with a missing player looks like that. The
+checks are the pilot's functions (`validation/game_pilot.py`), which the pilot
+itself runs with no allowance.
 
 **Warnings, not quarantines.** Line scores are not stored, so a line score that
 is unreadable, whose total differs from the final score, whose periods do not
 sum to its total, whose period count differs from 4 plus the schedule's
 overtimes, or whose period points differ from published quarter/overtime box
 totals is reported as a warning and the game loads. Those optional boxes are
-checked when present; missing quarter boxes do not require acquisition. A final-score
-disagreement is a quarantine. A play-in or playoff heading on a selected game is
+checked when present; missing quarter boxes do not require acquisition. A play-in or playoff heading on a selected game is
 loaded with that `game_type` and listed in the report for review.
 
 **Stored values.** `start_time_et` is the schedule's time read as US Eastern
@@ -364,7 +374,7 @@ snapshots, and `core.games` holds the current observation.
   season cannot establish a team's home city.
 - A `final` row is never changed by a refresh. A different score, start time,
   or arena, a lost score, or a game no longer listed is a conflict: the run
-  fails and writes nothing. So does a changed date or team on any stored row. A
+  fails and writes nothing. A score within the limits above is only a warning. So does a changed date or team on any stored row. A
   `final` row holds the box score's `Arena, City, State`, so its arena is
   compared with the text before the first comma.
 - A scored row whose box score is missing or quarantined stays `scheduled`. A

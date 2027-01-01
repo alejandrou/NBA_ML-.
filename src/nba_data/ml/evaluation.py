@@ -552,6 +552,7 @@ def _dataset_section(data: _Dataset, plan: EvaluationPlan) -> dict[str, Any]:
         if game.game_id not in targets:
             history_only.setdefault(str(game.season_year), []).append(game.game_id)
     seasons = range(FIRST_HISTORY_SEASON, TEST_SEASON + 1)
+    stored = {game.game_id for game in data.games}
     return {
         "input_sha256": _input_fingerprint(data.games),
         "history_games": len(data.games),
@@ -559,7 +560,10 @@ def _dataset_section(data: _Dataset, plan: EvaluationPlan) -> dict[str, Any]:
         "skipped_history_games_by_feature": data.skipped_history_games,
         "null_neutral_as_home": data.null_neutral_as_home,
         "skipped_target_game_ids": sorted(
-            game_id for season in seasons for game_id in plan.inventory[season].quarantined
+            game_id
+            for season in seasons
+            for game_id in plan.inventory[season].quarantined
+            if game_id not in stored
         ),
         "game_ids_by_season": {
             str(season): [row.game_id for row in rows] for season, rows in sorted(data.rows.items())

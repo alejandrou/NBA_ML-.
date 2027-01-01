@@ -177,7 +177,7 @@ def test_a_score_disagreement_or_a_second_match_stops_the_season(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     with pytest.raises(ValueError, match="final score differs"):
-        _match(monkeypatch, [GAME], [{**SOURCE, "home_score": 100}])
+        _match(monkeypatch, [GAME], [{**SOURCE, "home_score": SOURCE["home_score"] + 3}])
     with pytest.raises(ValueError, match="two source games match"):
         _match(monkeypatch, [GAME], [SOURCE, {**SOURCE, "game_id": 901}])
     with pytest.raises(ValueError, match="no final game"):

@@ -19,7 +19,7 @@ def test_the_inventory_is_the_loaded_dataset() -> None:
     assert sum(season.regular_season + season.cup_finals for season in GAME_INVENTORY.values()) == (
         14442
     )
-    assert sum(season.usable_regular_season for season in GAME_INVENTORY.values()) == 14432
+    assert sum(season.expected_regular_season() for season in GAME_INVENTORY.values()) == 14432
     assert sum(len(season.quarantined) for season in GAME_INVENTORY.values()) == 7
 
 
@@ -51,12 +51,13 @@ def test_a_missing_cup_final_is_a_problem() -> None:
     assert problems == ["season 2024: 0 scored Cup final games, expected 1"]
 
 
-def test_a_loaded_quarantined_game_is_a_problem_even_if_the_count_matches() -> None:
-    problems = inventory_problems(
-        [_game("q")], [2024], {2024: SeasonInventory(2, quarantined=("q",))}
-    )
+def test_a_documented_game_may_be_stored_but_never_covers_for_another() -> None:
+    inventory = {2024: SeasonInventory(2, quarantined=("q",))}
 
-    assert problems == ["season 2024: quarantined games are loaded: ['q']"]
+    assert inventory_problems([_game("a"), _game("q")], [2024], inventory) == []
+    assert inventory_problems([_game("q")], [2024], inventory) == [
+        "season 2024: 1 scored regular-season games, expected 2"
+    ]
 
 
 def test_a_season_with_no_inventory_is_a_problem() -> None:

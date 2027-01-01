@@ -188,7 +188,7 @@ One pass, in this order. Steps 2 and 7 need the owner's instruction for that day
 | 2. Acquire | `acquisition acquire-current-season <manifest> --as-of <date> --owner-approved --execute-approved-manifest --output reports/current-season/refresh-<date>.json` | `completed: true` |
 | 3. Rehearse | Steps 4–6 with `DATABASE_URL` set to a restored `nba_test_*` copy; only after a code change or a failed day | The same results |
 | 4. Identity | `backfill current-season-identity --season 2027 --execute-approved-current-season-load` | 30 team-seasons |
-| 5. Games | `backfill current-season-games --season 2027 --as-of <date> --execute-approved-current-season-load --output reports/current-season/games-<date>.json` | No conflict, no quarantine, no missing box score |
+| 5. Games | `backfill current-season-games --season 2027 --as-of <date> --execute-approved-current-season-load --output reports/current-season/games-<date>.json` | No conflict, no quarantine, no missing box score. Warnings such as `minutes_differ` are small source errors and need no action |
 | 6. Validate | `validate play-by-play`, and `/api/v1/health/ready` answers 200 | See below |
 | 7. Back up | `uv run python scripts/backup_database.py create --database nba --destination D:/nba-backups` | `Verified backup:` |
 

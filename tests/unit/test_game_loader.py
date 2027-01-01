@@ -33,6 +33,7 @@ from nba_data.db.repositories.queries.game_identities import load_game_identity_
 from nba_data.scraping.loaders.games import (
     QUARANTINE_BOX_SCORE_UNREADABLE,
     QUARANTINE_DUPLICATE_PLAYER,
+    QUARANTINE_MINUTES_MISMATCH,
     QUARANTINE_MISSING_TEAM_SEASON,
     QUARANTINE_MISSING_TEAM_TOTALS,
     QUARANTINE_PLAYED_WITHOUT_SECONDS,
@@ -48,7 +49,10 @@ from nba_data.scraping.loaders.games import (
     WARNING_HOME_CITY_TIED,
     WARNING_LINE_SCORE_DISAGREES,
     WARNING_LINE_SCORE_UNREADABLE,
+    WARNING_MINUTES_DIFFER,
     WARNING_NEUTRAL_SITE_DEFERRED,
+    WARNING_PLAYER_SUMS_DIFFER,
+    WARNING_SCORE_DIFFERS,
     GameLineage,
     derive_neutral_sites,
     load_game,
@@ -470,14 +474,16 @@ def test_database_identity_keys_include_inactive_only_players_without_player_pag
 # --- gates --------------------------------------------------------------------
 
 
-def _short_tov_team() -> BoxScoreTeam:
+def _off(stat: str, difference: int) -> BoxScoreTeam:
+    """Boston's box with one team total away from the sum of its players."""
     team = _team("BOS", 101, team_turnovers=0)
-    return replace(team, totals={**team.totals, "tov": (team.totals["tov"] or 0) - 1})
+    return replace(team, totals={**team.totals, stat: (team.totals[stat] or 0) + difference})
 
 
-def _ast_off_team() -> BoxScoreTeam:
+def _short_minutes(seconds: int) -> BoxScoreTeam:
     team = _team("BOS", 101)
-    return replace(team, totals={**team.totals, "ast": (team.totals["ast"] or 0) + 1})
+    first = replace(team.players[0], seconds_played=2880 - seconds)
+    return replace(team, players=(first, *team.players[1:]))
 
 
 def _blank_counter_team() -> BoxScoreTeam:
@@ -495,12 +501,12 @@ GATE_CASES = [
         QUARANTINE_TEAM_MISMATCH,
     ),
     ("no scorebox teams", None, {"visitor": None}, QUARANTINE_TEAM_MISMATCH),
-    ("schedule score differs", {"visitor_points": 99}, {}, QUARANTINE_SCORE_MISMATCH),
+    ("schedule score differs", {"visitor_points": 98}, {}, QUARANTINE_SCORE_MISMATCH),
     ("schedule score blank", {"home_points": None}, {}, QUARANTINE_SCORE_MISMATCH),
     (
         "scorebox differs from totals",
         None,
-        {"home": replace(_team("DEN", 110), scorebox_points=111)},
+        {"home": replace(_team("DEN", 110), scorebox_points=113)},
         QUARANTINE_SCORE_MISMATCH,
     ),
     (
@@ -524,14 +530,26 @@ GATE_CASES = [
     (
         "a counter that does not sum",
         None,
-        {"visitor": _ast_off_team()},
+        {"visitor": _off("ast", 3)},
         QUARANTINE_PLAYER_SUM_MISMATCH,
     ),
     (
         "turnovers short of the lines",
         None,
-        {"visitor": _short_tov_team()},
+        {"visitor": _off("tov", -3)},
         QUARANTINE_PLAYER_SUM_MISMATCH,
+    ),
+    (
+        "minutes of a whole player missing",
+        None,
+        {"visitor": _short_minutes(121)},
+        QUARANTINE_MINUTES_MISMATCH,
+    ),
+    (
+        "close scores that name different winners",
+        {"visitor_points": 111},
+        {"visitor": _team("BOS", 109)},
+        QUARANTINE_SCORE_MISMATCH,
     ),
     ("a blank counter", None, {"visitor": _blank_counter_team()}, QUARANTINE_PLAYER_SUM_MISMATCH),
     (
@@ -660,6 +678,37 @@ def test_every_failed_gate_is_reported_not_only_the_first(session: Session) -> N
 
 
 # --- warnings -----------------------------------------------------------------
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("schedule_changes", "box_changes", "warning"),
+    [
+        ({"visitor_points": 99}, {}, WARNING_SCORE_DIFFERS),
+        ({}, {"home": replace(_team("DEN", 110), scorebox_points=111)}, WARNING_SCORE_DIFFERS),
+        ({}, {"visitor": _off("trb", 1)}, WARNING_PLAYER_SUMS_DIFFER),
+        ({}, {"visitor": _off("tov", -2)}, WARNING_PLAYER_SUMS_DIFFER),
+        ({}, {"visitor": _short_minutes(6)}, WARNING_MINUTES_DIFFER),
+        ({}, {"visitor": _short_minutes(120)}, WARNING_MINUTES_DIFFER),
+    ],
+    ids=["schedule score", "scorebox", "rebound", "turnovers", "202610280CHI", "two minutes"],
+)
+def test_a_small_source_slip_loads_as_published_with_a_warning(
+    session: Session,
+    schedule_changes: dict[str, object],
+    box_changes: dict[str, object],
+    warning: str,
+) -> None:
+    box = _box(**box_changes)
+
+    result = _load(session, schedule=_schedule(**schedule_changes), box=box)
+
+    assert (result.status, result.quarantine) == ("loaded", ())
+    assert [issue.code for issue in result.warnings] == [warning]
+    assert result.warnings[0].detail
+    assert box.visitor is not None
+    stored = session.scalars(select(TeamGameTotals).where(TeamGameTotals.is_home.is_(False))).one()
+    assert (stored.pts, stored.trb) == (101, box.visitor.totals["trb"])
 
 
 @pytest.mark.unit

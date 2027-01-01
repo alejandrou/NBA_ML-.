@@ -684,11 +684,11 @@ def _per_team(
     )
 
 
-def player_totals_problem(team: BoxScoreTeam) -> str | None:
+def player_totals_problem(team: BoxScoreTeam, allowed: int = 0) -> str | None:
     """Why the played lines do not add up to the team totals, or None when they do.
 
-    Shared with the game loader (`scraping/loaders/games.py`), whose
-    `player_sum_mismatch` gate is this check.
+    Shared with the game loader (`scraping/loaders/games.py`), which refuses a game only
+    when a stat is off by more than `allowed`. A blank value is never allowed.
     """
 
     mismatches = []
@@ -702,7 +702,7 @@ def player_totals_problem(team: BoxScoreTeam) -> str | None:
             mismatches.append(f"{stat} blank on {blank} of {len(team.played_lines)} played lines")
         elif stat in TEAM_LEVEL_STATS and summed <= total:
             continue
-        elif summed != total:
+        elif abs(summed - total) > allowed:
             mismatches.append(f"{stat} {summed} vs {total}")
     return "; ".join(mismatches) or None
 
@@ -729,8 +729,13 @@ def _team_only_amount(team: BoxScoreTeam, stat: str) -> int | None:
     return total - summed
 
 
-def minutes_problem(team: BoxScoreTeam, overtime_periods: int) -> str | None:
-    """Check team and summed player minutes, allowing published second rounding."""
+def minutes_problem(
+    team: BoxScoreTeam, overtime_periods: int, allowed_seconds: int = 0
+) -> str | None:
+    """Check team and summed player minutes, allowing published second rounding.
+
+    `allowed_seconds` widens the check of the player sum only, never of the team total.
+    """
     expected = (REGULATION_TEAM_MINUTES + OVERTIME_TEAM_MINUTES * overtime_periods) * 60
     missing = [line.player_id for line in team.played_lines if line.seconds_played is None]
     if missing:
@@ -740,7 +745,7 @@ def minutes_problem(team: BoxScoreTeam, overtime_periods: int) -> str | None:
     if team.totals_seconds != expected:
         return f"team total {team.totals_seconds}s, game length {expected}s"
     summed = sum(line.seconds_played or 0 for line in team.played_lines)
-    tolerance = len(team.played_lines) / 2
+    tolerance = max(len(team.played_lines) / 2, allowed_seconds)
     if abs(summed - expected) > tolerance:
         return f"players {summed}s, game length {expected}s, rounding allows {tolerance:g}s"
     return None

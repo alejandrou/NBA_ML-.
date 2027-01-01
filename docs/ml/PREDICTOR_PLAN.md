@@ -154,7 +154,7 @@ bumps `FEATURE_DEFINITION_VERSION`.
   each window (45 values). A difference with either side `None` is `None`. The
   row carries no result of the target game.
 - **Known limitation.** The 7 source-error games F8-006 quarantined are absent
-  from `core.games`. For both teams of each one, rest before the next game can
+  from `core.games` (the loader has accepted them since 2027-01-01, but they are not loaded). For both teams of each one, rest before the next game can
   be overestimated (up to the cap) and a back-to-back hidden, seven-day counts
   understated while it is in the window, and Elo skips it, which shifts later
   ratings.

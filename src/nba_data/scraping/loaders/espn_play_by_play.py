@@ -21,6 +21,7 @@ from typing import Any
 
 from sqlalchemy import Connection, text
 
+from nba_data.domain.source_tolerance import scores_agree
 from nba_data.scraping.cache import HtmlCache
 from nba_data.scraping.espn_events import (
     Reconciliation,
@@ -41,7 +42,8 @@ PROVIDER = "espn_archive"
 ADAPTER = "espn-archive-v5"
 FIRST_SEASON_END_YEAR = 2015
 
-# Source errors with no core identity, documented in GAME_DATASET_ACQUISITION.md.
+# Source errors refused before small differences were accepted (GAME_DATASET_ACQUISITION.md).
+# Each is excused only while it is not stored; a later game backfill may add it.
 QUARANTINED = frozenset(
     {
         "201703250LAC",
@@ -220,7 +222,9 @@ def match_games(
             continue
         if game["id"] in seen:
             raise ValueError(f"{game['bref']}: two source games match")
-        if (source["home_score"], source["away_score"]) != (game["hp"], game["ap"]):
+        if not scores_agree(
+            [(source["home_score"], source["away_score"]), (game["hp"], game["ap"])]
+        ):
             raise ValueError(f"{game['bref']}: the source final score differs")
         seen.add(game["id"])
         matched[gid] = (game, source)

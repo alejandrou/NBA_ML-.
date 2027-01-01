@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 
 from nba_data.db.models import Game, TeamGameTotals
 from nba_data.db.repositories.games import GameRepository, TeamSeasonKey
+from nba_data.domain.source_tolerance import scores_agree
 from nba_data.scraping.cache import HtmlCache
 from nba_data.scraping.current_season_planning import (
     require_as_of_in_season,
@@ -42,7 +43,13 @@ from nba_data.scraping.loaders.current_season_identity import (
     CurrentSeasonLoadError,
     require_current_season,
 )
-from nba_data.scraping.loaders.games import GameLineage, load_game, parse_start_time
+from nba_data.scraping.loaders.games import (
+    WARNING_SCORE_DIFFERS,
+    GameIssue,
+    GameLineage,
+    load_game,
+    parse_start_time,
+)
 from nba_data.scraping.parsers.box_score import parse_box_score_page
 from nba_data.scraping.parsers.league_schedule import ScheduleGame
 from nba_data.scraping.snapshot_cache import SnapshotCache
@@ -285,9 +292,12 @@ def _find_conflicts(
             continue
         differences = _identity_differences(stored_game, row)
         if stored_game.status == STATUS_FINAL:
-            differences.extend(
-                _final_differences(stored_game, row, points.get(stored_game.id, {}))
-            )
+            score = points.get(stored_game.id, {})
+            differences.extend(_final_differences(stored_game, row, score))
+            change = _score_change(row, score)
+            if change is not None and not differences:
+                issue = GameIssue(WARNING_SCORE_DIFFERS, change)
+                report.warnings[row.game_id] = [issue.to_dict()]
         if differences:
             report.conflicts[row.game_id] = differences
 
@@ -309,15 +319,27 @@ def _final_differences(game: Game, row: _Row, points: dict[int, int | None]) -> 
     if not schedule.played:
         differences.append("a final game has no score on the latest snapshot")
     else:
-        stored_score = (points.get(row.away.team_season_id), points.get(row.home.team_season_id))
-        published = (schedule.visitor_points, schedule.home_points)
-        if stored_score != published:
-            differences.append(f"score {stored_score} -> {published}")
+        change = _score_change(row, points)
+        if change is not None and not scores_agree(_scores(row, points)):
+            differences.append(change)
     if game.start_time_et != row.start_time:
         differences.append(f"start_time_et {game.start_time_et} -> {row.start_time}")
     if not _same_venue(game.venue, schedule.arena):
         differences.append(f"venue {game.venue} -> {schedule.arena}")
     return differences
+
+
+def _scores(row: _Row, points: dict[int, int | None]) -> list[tuple[int | None, int | None]]:
+    """The stored and the published final, visitor first."""
+    return [
+        (points.get(row.away.team_season_id), points.get(row.home.team_season_id)),
+        (row.game.visitor_points, row.game.home_points),
+    ]
+
+
+def _score_change(row: _Row, points: dict[int, int | None]) -> str | None:
+    stored, published = _scores(row, points)
+    return None if stored == published else f"score {stored} -> {published}"
 
 
 def _same_venue(stored: str | None, arena: str | None) -> bool:

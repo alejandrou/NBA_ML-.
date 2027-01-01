@@ -1,0 +1,1078 @@
+{
+  "kind": "current_season_box_score_catch_up",
+  "manifest_id": "F8-046-20261231-batch-1",
+  "status": "approved",
+  "approved_by_owner": true,
+  "approved_at": "2027-01-01T16:05:59.281762+00:00",
+  "approval_basis": "Owner instructed on 2027-01-01, asked about the four catch-up batches (497 requests to Basketball Reference): \"yes check the box scores and do the run by run\". One run of this batch.",
+  "scope": {
+    "season_end_year": 2027,
+    "page_type": "box_score",
+    "max_urls": 150,
+    "max_live_requests": 150
+  },
+  "backlog_at_draft": {
+    "missing_box_scores": 497,
+    "remaining_after_this_and_preceding_batches": 347
+  },
+  "acquisition_policy": {
+    "cache_first": true,
+    "sequential": true,
+    "stop_on_first_failure": true,
+    "requests_per_minute": 10,
+    "max_requests_per_minute": 20,
+    "archive_write_target": "HtmlCache .html.gz"
+  },
+  "entries": [
+    {
+      "game_id": "202610200DET",
+      "url": "https://www.basketball-reference.com/boxscores/202610200DET.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-20 BOS at DET, scored on october snapshot"
+    },
+    {
+      "game_id": "202610200NYK",
+      "url": "https://www.basketball-reference.com/boxscores/202610200NYK.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-20 PHI at NYK, scored on october snapshot"
+    },
+    {
+      "game_id": "202610200SAS",
+      "url": "https://www.basketball-reference.com/boxscores/202610200SAS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-20 OKC at SAS, scored on october snapshot"
+    },
+    {
+      "game_id": "202610210BRK",
+      "url": "https://www.basketball-reference.com/boxscores/202610210BRK.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-21 CHO at BRK, scored on october snapshot"
+    },
+    {
+      "game_id": "202610210HOU",
+      "url": "https://www.basketball-reference.com/boxscores/202610210HOU.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-21 DAL at HOU, scored on october snapshot"
+    },
+    {
+      "game_id": "202610210LAC",
+      "url": "https://www.basketball-reference.com/boxscores/202610210LAC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-21 SAC at LAC, scored on october snapshot"
+    },
+    {
+      "game_id": "202610210LAL",
+      "url": "https://www.basketball-reference.com/boxscores/202610210LAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-21 GSW at LAL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610210MEM",
+      "url": "https://www.basketball-reference.com/boxscores/202610210MEM.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-21 UTA at MEM, scored on october snapshot"
+    },
+    {
+      "game_id": "202610210MIA",
+      "url": "https://www.basketball-reference.com/boxscores/202610210MIA.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-21 MIN at MIA, scored on october snapshot"
+    },
+    {
+      "game_id": "202610210NOP",
+      "url": "https://www.basketball-reference.com/boxscores/202610210NOP.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-21 IND at NOP, scored on october snapshot"
+    },
+    {
+      "game_id": "202610210ORL",
+      "url": "https://www.basketball-reference.com/boxscores/202610210ORL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-21 ATL at ORL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610210POR",
+      "url": "https://www.basketball-reference.com/boxscores/202610210POR.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-21 PHO at POR, scored on october snapshot"
+    },
+    {
+      "game_id": "202610210TOR",
+      "url": "https://www.basketball-reference.com/boxscores/202610210TOR.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-21 CHI at TOR, scored on october snapshot"
+    },
+    {
+      "game_id": "202610210WAS",
+      "url": "https://www.basketball-reference.com/boxscores/202610210WAS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-21 MIL at WAS, scored on october snapshot"
+    },
+    {
+      "game_id": "202610220OKC",
+      "url": "https://www.basketball-reference.com/boxscores/202610220OKC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-22 DEN at OKC, scored on october snapshot"
+    },
+    {
+      "game_id": "202610220PHI",
+      "url": "https://www.basketball-reference.com/boxscores/202610220PHI.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-22 CLE at PHI, scored on october snapshot"
+    },
+    {
+      "game_id": "202610230BOS",
+      "url": "https://www.basketball-reference.com/boxscores/202610230BOS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-23 NYK at BOS, scored on october snapshot"
+    },
+    {
+      "game_id": "202610230CHO",
+      "url": "https://www.basketball-reference.com/boxscores/202610230CHO.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-23 ATL at CHO, scored on october snapshot"
+    },
+    {
+      "game_id": "202610230GSW",
+      "url": "https://www.basketball-reference.com/boxscores/202610230GSW.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-23 MEM at GSW, scored on october snapshot"
+    },
+    {
+      "game_id": "202610230IND",
+      "url": "https://www.basketball-reference.com/boxscores/202610230IND.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-23 DAL at IND, scored on october snapshot"
+    },
+    {
+      "game_id": "202610230LAL",
+      "url": "https://www.basketball-reference.com/boxscores/202610230LAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-23 LAC at LAL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610230MIA",
+      "url": "https://www.basketball-reference.com/boxscores/202610230MIA.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-23 DET at MIA, scored on october snapshot"
+    },
+    {
+      "game_id": "202610230MIL",
+      "url": "https://www.basketball-reference.com/boxscores/202610230MIL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-23 CHI at MIL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610230ORL",
+      "url": "https://www.basketball-reference.com/boxscores/202610230ORL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-23 MIN at ORL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610230SAC",
+      "url": "https://www.basketball-reference.com/boxscores/202610230SAC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-23 POR at SAC, scored on october snapshot"
+    },
+    {
+      "game_id": "202610230SAS",
+      "url": "https://www.basketball-reference.com/boxscores/202610230SAS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-23 HOU at SAS, scored on october snapshot"
+    },
+    {
+      "game_id": "202610230UTA",
+      "url": "https://www.basketball-reference.com/boxscores/202610230UTA.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-23 NOP at UTA, scored on october snapshot"
+    },
+    {
+      "game_id": "202610230WAS",
+      "url": "https://www.basketball-reference.com/boxscores/202610230WAS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-23 TOR at WAS, scored on october snapshot"
+    },
+    {
+      "game_id": "202610240ATL",
+      "url": "https://www.basketball-reference.com/boxscores/202610240ATL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-24 HOU at ATL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610240CHI",
+      "url": "https://www.basketball-reference.com/boxscores/202610240CHI.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-24 WAS at CHI, scored on october snapshot"
+    },
+    {
+      "game_id": "202610240CHO",
+      "url": "https://www.basketball-reference.com/boxscores/202610240CHO.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-24 MIA at CHO, scored on october snapshot"
+    },
+    {
+      "game_id": "202610240CLE",
+      "url": "https://www.basketball-reference.com/boxscores/202610240CLE.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-24 BRK at CLE, scored on october snapshot"
+    },
+    {
+      "game_id": "202610240DAL",
+      "url": "https://www.basketball-reference.com/boxscores/202610240DAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-24 SAS at DAL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610240DEN",
+      "url": "https://www.basketball-reference.com/boxscores/202610240DEN.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-24 NOP at DEN, scored on october snapshot"
+    },
+    {
+      "game_id": "202610240PHI",
+      "url": "https://www.basketball-reference.com/boxscores/202610240PHI.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-24 MIL at PHI, scored on october snapshot"
+    },
+    {
+      "game_id": "202610240PHO",
+      "url": "https://www.basketball-reference.com/boxscores/202610240PHO.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-24 GSW at PHO, scored on october snapshot"
+    },
+    {
+      "game_id": "202610250BRK",
+      "url": "https://www.basketball-reference.com/boxscores/202610250BRK.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-25 IND at BRK, scored on october snapshot"
+    },
+    {
+      "game_id": "202610250MIN",
+      "url": "https://www.basketball-reference.com/boxscores/202610250MIN.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-25 TOR at MIN, scored on october snapshot"
+    },
+    {
+      "game_id": "202610250NYK",
+      "url": "https://www.basketball-reference.com/boxscores/202610250NYK.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-25 ORL at NYK, scored on october snapshot"
+    },
+    {
+      "game_id": "202610250OKC",
+      "url": "https://www.basketball-reference.com/boxscores/202610250OKC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-25 LAC at OKC, scored on october snapshot"
+    },
+    {
+      "game_id": "202610250PHI",
+      "url": "https://www.basketball-reference.com/boxscores/202610250PHI.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-25 DET at PHI, scored on october snapshot"
+    },
+    {
+      "game_id": "202610250SAC",
+      "url": "https://www.basketball-reference.com/boxscores/202610250SAC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-25 MEM at SAC, scored on october snapshot"
+    },
+    {
+      "game_id": "202610250UTA",
+      "url": "https://www.basketball-reference.com/boxscores/202610250UTA.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-25 LAL at UTA, scored on october snapshot"
+    },
+    {
+      "game_id": "202610260BOS",
+      "url": "https://www.basketball-reference.com/boxscores/202610260BOS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-26 CHI at BOS, scored on october snapshot"
+    },
+    {
+      "game_id": "202610260CHO",
+      "url": "https://www.basketball-reference.com/boxscores/202610260CHO.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-26 WAS at CHO, scored on october snapshot"
+    },
+    {
+      "game_id": "202610260CLE",
+      "url": "https://www.basketball-reference.com/boxscores/202610260CLE.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-26 MIN at CLE, scored on october snapshot"
+    },
+    {
+      "game_id": "202610260DEN",
+      "url": "https://www.basketball-reference.com/boxscores/202610260DEN.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-26 GSW at DEN, scored on october snapshot"
+    },
+    {
+      "game_id": "202610260HOU",
+      "url": "https://www.basketball-reference.com/boxscores/202610260HOU.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-26 ATL at HOU, scored on october snapshot"
+    },
+    {
+      "game_id": "202610260MIA",
+      "url": "https://www.basketball-reference.com/boxscores/202610260MIA.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-26 DAL at MIA, scored on october snapshot"
+    },
+    {
+      "game_id": "202610260MIL",
+      "url": "https://www.basketball-reference.com/boxscores/202610260MIL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-26 IND at MIL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610260OKC",
+      "url": "https://www.basketball-reference.com/boxscores/202610260OKC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-26 PHO at OKC, scored on october snapshot"
+    },
+    {
+      "game_id": "202610260UTA",
+      "url": "https://www.basketball-reference.com/boxscores/202610260UTA.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-26 MEM at UTA, scored on october snapshot"
+    },
+    {
+      "game_id": "202610270BOS",
+      "url": "https://www.basketball-reference.com/boxscores/202610270BOS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-27 BRK at BOS, scored on october snapshot"
+    },
+    {
+      "game_id": "202610270LAL",
+      "url": "https://www.basketball-reference.com/boxscores/202610270LAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-27 POR at LAL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610270NYK",
+      "url": "https://www.basketball-reference.com/boxscores/202610270NYK.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-27 DET at NYK, scored on october snapshot"
+    },
+    {
+      "game_id": "202610270SAS",
+      "url": "https://www.basketball-reference.com/boxscores/202610270SAS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-27 SAC at SAS, scored on october snapshot"
+    },
+    {
+      "game_id": "202610280ATL",
+      "url": "https://www.basketball-reference.com/boxscores/202610280ATL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-28 MIA at ATL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610280CHI",
+      "url": "https://www.basketball-reference.com/boxscores/202610280CHI.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-28 NYK at CHI, scored on october snapshot"
+    },
+    {
+      "game_id": "202610280CLE",
+      "url": "https://www.basketball-reference.com/boxscores/202610280CLE.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-28 WAS at CLE, scored on october snapshot"
+    },
+    {
+      "game_id": "202610280DAL",
+      "url": "https://www.basketball-reference.com/boxscores/202610280DAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-28 OKC at DAL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610280DET",
+      "url": "https://www.basketball-reference.com/boxscores/202610280DET.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-28 CHO at DET, scored on october snapshot"
+    },
+    {
+      "game_id": "202610280IND",
+      "url": "https://www.basketball-reference.com/boxscores/202610280IND.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-28 PHI at IND, scored on october snapshot"
+    },
+    {
+      "game_id": "202610280LAC",
+      "url": "https://www.basketball-reference.com/boxscores/202610280LAC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-28 LAL at LAC, scored on october snapshot"
+    },
+    {
+      "game_id": "202610280MIL",
+      "url": "https://www.basketball-reference.com/boxscores/202610280MIL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-28 HOU at MIL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610280MIN",
+      "url": "https://www.basketball-reference.com/boxscores/202610280MIN.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-28 GSW at MIN, scored on october snapshot"
+    },
+    {
+      "game_id": "202610280NOP",
+      "url": "https://www.basketball-reference.com/boxscores/202610280NOP.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-28 DEN at NOP, scored on october snapshot"
+    },
+    {
+      "game_id": "202610280TOR",
+      "url": "https://www.basketball-reference.com/boxscores/202610280TOR.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-28 ORL at TOR, scored on october snapshot"
+    },
+    {
+      "game_id": "202610280UTA",
+      "url": "https://www.basketball-reference.com/boxscores/202610280UTA.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-28 SAS at UTA, scored on october snapshot"
+    },
+    {
+      "game_id": "202610290ATL",
+      "url": "https://www.basketball-reference.com/boxscores/202610290ATL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-29 CLE at ATL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610290NOP",
+      "url": "https://www.basketball-reference.com/boxscores/202610290NOP.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-29 SAC at NOP, scored on october snapshot"
+    },
+    {
+      "game_id": "202610290POR",
+      "url": "https://www.basketball-reference.com/boxscores/202610290POR.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-29 MEM at POR, scored on october snapshot"
+    },
+    {
+      "game_id": "202610300BOS",
+      "url": "https://www.basketball-reference.com/boxscores/202610300BOS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-30 CHI at BOS, scored on october snapshot"
+    },
+    {
+      "game_id": "202610300BRK",
+      "url": "https://www.basketball-reference.com/boxscores/202610300BRK.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-30 DET at BRK, scored on october snapshot"
+    },
+    {
+      "game_id": "202610300DAL",
+      "url": "https://www.basketball-reference.com/boxscores/202610300DAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-30 HOU at DAL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610300GSW",
+      "url": "https://www.basketball-reference.com/boxscores/202610300GSW.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-30 LAL at GSW, scored on october snapshot"
+    },
+    {
+      "game_id": "202610300MIA",
+      "url": "https://www.basketball-reference.com/boxscores/202610300MIA.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-30 IND at MIA, scored on october snapshot"
+    },
+    {
+      "game_id": "202610300MIN",
+      "url": "https://www.basketball-reference.com/boxscores/202610300MIN.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-30 LAC at MIN, scored on october snapshot"
+    },
+    {
+      "game_id": "202610300PHI",
+      "url": "https://www.basketball-reference.com/boxscores/202610300PHI.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-30 NYK at PHI, scored on october snapshot"
+    },
+    {
+      "game_id": "202610300PHO",
+      "url": "https://www.basketball-reference.com/boxscores/202610300PHO.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-30 DEN at PHO, scored on october snapshot"
+    },
+    {
+      "game_id": "202610300TOR",
+      "url": "https://www.basketball-reference.com/boxscores/202610300TOR.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-30 ORL at TOR, scored on october snapshot"
+    },
+    {
+      "game_id": "202610300WAS",
+      "url": "https://www.basketball-reference.com/boxscores/202610300WAS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-30 CHO at WAS, scored on october snapshot"
+    },
+    {
+      "game_id": "202610310CHO",
+      "url": "https://www.basketball-reference.com/boxscores/202610310CHO.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-31 PHI at CHO, scored on october snapshot"
+    },
+    {
+      "game_id": "202610310HOU",
+      "url": "https://www.basketball-reference.com/boxscores/202610310HOU.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-31 OKC at HOU, scored on october snapshot"
+    },
+    {
+      "game_id": "202610310MEM",
+      "url": "https://www.basketball-reference.com/boxscores/202610310MEM.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-31 SAC at MEM, scored on october snapshot"
+    },
+    {
+      "game_id": "202610310MIL",
+      "url": "https://www.basketball-reference.com/boxscores/202610310MIL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-31 CLE at MIL, scored on october snapshot"
+    },
+    {
+      "game_id": "202610310NOP",
+      "url": "https://www.basketball-reference.com/boxscores/202610310NOP.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-31 ATL at NOP, scored on october snapshot"
+    },
+    {
+      "game_id": "202610310SAS",
+      "url": "https://www.basketball-reference.com/boxscores/202610310SAS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-31 MIN at SAS, scored on october snapshot"
+    },
+    {
+      "game_id": "202610310UTA",
+      "url": "https://www.basketball-reference.com/boxscores/202610310UTA.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-10-31 POR at UTA, scored on october snapshot"
+    },
+    {
+      "game_id": "202611010GSW",
+      "url": "https://www.basketball-reference.com/boxscores/202611010GSW.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-01 LAC at GSW, scored on november snapshot"
+    },
+    {
+      "game_id": "202611010IND",
+      "url": "https://www.basketball-reference.com/boxscores/202611010IND.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-01 BRK at IND, scored on november snapshot"
+    },
+    {
+      "game_id": "202611010LAL",
+      "url": "https://www.basketball-reference.com/boxscores/202611010LAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-01 TOR at LAL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611010ORL",
+      "url": "https://www.basketball-reference.com/boxscores/202611010ORL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-01 BOS at ORL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020CHO",
+      "url": "https://www.basketball-reference.com/boxscores/202611020CHO.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 DET at CHO, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020CLE",
+      "url": "https://www.basketball-reference.com/boxscores/202611020CLE.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 OKC at CLE, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020DAL",
+      "url": "https://www.basketball-reference.com/boxscores/202611020DAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 SAC at DAL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020DEN",
+      "url": "https://www.basketball-reference.com/boxscores/202611020DEN.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 POR at DEN, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020GSW",
+      "url": "https://www.basketball-reference.com/boxscores/202611020GSW.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 PHO at GSW, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020HOU",
+      "url": "https://www.basketball-reference.com/boxscores/202611020HOU.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 BOS at HOU, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020IND",
+      "url": "https://www.basketball-reference.com/boxscores/202611020IND.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 ATL at IND, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020LAC",
+      "url": "https://www.basketball-reference.com/boxscores/202611020LAC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 TOR at LAC, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020LAL",
+      "url": "https://www.basketball-reference.com/boxscores/202611020LAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 MIA at LAL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020MEM",
+      "url": "https://www.basketball-reference.com/boxscores/202611020MEM.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 NOP at MEM, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020MIN",
+      "url": "https://www.basketball-reference.com/boxscores/202611020MIN.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 MIL at MIN, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020NYK",
+      "url": "https://www.basketball-reference.com/boxscores/202611020NYK.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 BRK at NYK, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020ORL",
+      "url": "https://www.basketball-reference.com/boxscores/202611020ORL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 WAS at ORL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020PHI",
+      "url": "https://www.basketball-reference.com/boxscores/202611020PHI.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 CHI at PHI, scored on november snapshot"
+    },
+    {
+      "game_id": "202611020SAS",
+      "url": "https://www.basketball-reference.com/boxscores/202611020SAS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-02 UTA at SAS, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040BOS",
+      "url": "https://www.basketball-reference.com/boxscores/202611040BOS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 MIL at BOS, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040BRK",
+      "url": "https://www.basketball-reference.com/boxscores/202611040BRK.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 CHO at BRK, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040DEN",
+      "url": "https://www.basketball-reference.com/boxscores/202611040DEN.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 TOR at DEN, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040DET",
+      "url": "https://www.basketball-reference.com/boxscores/202611040DET.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 PHI at DET, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040HOU",
+      "url": "https://www.basketball-reference.com/boxscores/202611040HOU.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 MIN at HOU, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040LAC",
+      "url": "https://www.basketball-reference.com/boxscores/202611040LAC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 MIA at LAC, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040MEM",
+      "url": "https://www.basketball-reference.com/boxscores/202611040MEM.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 IND at MEM, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040NOP",
+      "url": "https://www.basketball-reference.com/boxscores/202611040NOP.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 UTA at NOP, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040NYK",
+      "url": "https://www.basketball-reference.com/boxscores/202611040NYK.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 CHI at NYK, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040OKC",
+      "url": "https://www.basketball-reference.com/boxscores/202611040OKC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 CLE at OKC, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040PHO",
+      "url": "https://www.basketball-reference.com/boxscores/202611040PHO.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 POR at PHO, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040SAC",
+      "url": "https://www.basketball-reference.com/boxscores/202611040SAC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 LAL at SAC, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040SAS",
+      "url": "https://www.basketball-reference.com/boxscores/202611040SAS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 DAL at SAS, scored on november snapshot"
+    },
+    {
+      "game_id": "202611040WAS",
+      "url": "https://www.basketball-reference.com/boxscores/202611040WAS.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-04 ATL at WAS, scored on november snapshot"
+    },
+    {
+      "game_id": "202611050GSW",
+      "url": "https://www.basketball-reference.com/boxscores/202611050GSW.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-05 MIA at GSW, scored on november snapshot"
+    },
+    {
+      "game_id": "202611050PHO",
+      "url": "https://www.basketball-reference.com/boxscores/202611050PHO.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-05 ORL at PHO, scored on november snapshot"
+    },
+    {
+      "game_id": "202611060ATL",
+      "url": "https://www.basketball-reference.com/boxscores/202611060ATL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-06 WAS at ATL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611060CHO",
+      "url": "https://www.basketball-reference.com/boxscores/202611060CHO.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-06 BOS at CHO, scored on november snapshot"
+    },
+    {
+      "game_id": "202611060CLE",
+      "url": "https://www.basketball-reference.com/boxscores/202611060CLE.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-06 PHI at CLE, scored on november snapshot"
+    },
+    {
+      "game_id": "202611060DAL",
+      "url": "https://www.basketball-reference.com/boxscores/202611060DAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-06 UTA at DAL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611060LAL",
+      "url": "https://www.basketball-reference.com/boxscores/202611060LAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-06 POR at LAL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611060MEM",
+      "url": "https://www.basketball-reference.com/boxscores/202611060MEM.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-06 OKC at MEM, scored on november snapshot"
+    },
+    {
+      "game_id": "202611060MIL",
+      "url": "https://www.basketball-reference.com/boxscores/202611060MIL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-06 TOR at MIL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611060NOP",
+      "url": "https://www.basketball-reference.com/boxscores/202611060NOP.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-06 MIN at NOP, scored on november snapshot"
+    },
+    {
+      "game_id": "202611060SAC",
+      "url": "https://www.basketball-reference.com/boxscores/202611060SAC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-06 SAS at SAC, scored on november snapshot"
+    },
+    {
+      "game_id": "202611070ATL",
+      "url": "https://www.basketball-reference.com/boxscores/202611070ATL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-07 BRK at ATL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611070CLE",
+      "url": "https://www.basketball-reference.com/boxscores/202611070CLE.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-07 NYK at CLE, scored on november snapshot"
+    },
+    {
+      "game_id": "202611070GSW",
+      "url": "https://www.basketball-reference.com/boxscores/202611070GSW.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-07 ORL at GSW, scored on november snapshot"
+    },
+    {
+      "game_id": "202611070IND",
+      "url": "https://www.basketball-reference.com/boxscores/202611070IND.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-07 DEN at IND, scored on november snapshot"
+    },
+    {
+      "game_id": "202611070OKC",
+      "url": "https://www.basketball-reference.com/boxscores/202611070OKC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-07 WAS at OKC, scored on november snapshot"
+    },
+    {
+      "game_id": "202611070PHO",
+      "url": "https://www.basketball-reference.com/boxscores/202611070PHO.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-07 HOU at PHO, scored on november snapshot"
+    },
+    {
+      "game_id": "202611070POR",
+      "url": "https://www.basketball-reference.com/boxscores/202611070POR.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-07 SAS at POR, scored on november snapshot"
+    },
+    {
+      "game_id": "202611080CHI",
+      "url": "https://www.basketball-reference.com/boxscores/202611080CHI.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-08 PHI at CHI, scored on november snapshot"
+    },
+    {
+      "game_id": "202611080DAL",
+      "url": "https://www.basketball-reference.com/boxscores/202611080DAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-08 BRK at DAL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611080DET",
+      "url": "https://www.basketball-reference.com/boxscores/202611080DET.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-08 LAL at DET, scored on november snapshot"
+    },
+    {
+      "game_id": "202611080LAC",
+      "url": "https://www.basketball-reference.com/boxscores/202611080LAC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-08 NOP at LAC, scored on november snapshot"
+    },
+    {
+      "game_id": "202611080MIL",
+      "url": "https://www.basketball-reference.com/boxscores/202611080MIL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-08 BOS at MIL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611080MIN",
+      "url": "https://www.basketball-reference.com/boxscores/202611080MIN.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-08 UTA at MIN, scored on november snapshot"
+    },
+    {
+      "game_id": "202611080SAC",
+      "url": "https://www.basketball-reference.com/boxscores/202611080SAC.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-08 MIA at SAC, scored on november snapshot"
+    },
+    {
+      "game_id": "202611090ATL",
+      "url": "https://www.basketball-reference.com/boxscores/202611090ATL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-09 LAL at ATL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611090CHO",
+      "url": "https://www.basketball-reference.com/boxscores/202611090CHO.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-09 CLE at CHO, scored on november snapshot"
+    },
+    {
+      "game_id": "202611090DAL",
+      "url": "https://www.basketball-reference.com/boxscores/202611090DAL.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-09 IND at DAL, scored on november snapshot"
+    },
+    {
+      "game_id": "202611090DET",
+      "url": "https://www.basketball-reference.com/boxscores/202611090DET.html",
+      "page_type": "box_score",
+      "season_end_year": 2027,
+      "reason": "2026-11-09 WAS at DET, scored on november snapshot"
+    }
+  ]
+}

@@ -42,11 +42,12 @@ that dump over `nba`.
 
 ## How a game is matched
 
-- **Game:** Eastern date, both teams and both final scores. Four games of February
+- **Game:** Eastern date, both teams and both final scores, allowing 2 points if the
+  winner is the same. Four games of February
   2020 are dated one day late in the archive and are listed by id in the loader.
   A finished season must match completely or nothing of it is loaded.
-- **Excluded:** seven games have no `core.games` row because their box scores are
-  source errors: `201703250LAC`, `201711110UTA`, `201711240DEN`, `201712040NOP`,
+- **Excluded:** seven games have no `core.games` row, because the loads before
+  2027-01-01 refused small source errors in their box scores: `201703250LAC`, `201711110UTA`, `201711240DEN`, `201712040NOP`,
   `202212250DEN`, `202303020GSW`, `202311210PHI`.
 - **Player:** an identical, non-empty box line in the same game and team, plus a
   matching name (accents and suffixes ignored) or the same surname and initial. A
@@ -222,10 +223,10 @@ the impact gate. A failure of the 2 % threshold alone leaves the exit code at 0.
 ## New games
 
 The archive is a snapshot; nothing updates it. Its 2026–27 games stop on
-2026-12-16: all 396 match the schedule's teams and scores. On the schedule of
-2026-12-31, 101 more games are scored, all from 2026-12-17 on, and have no feed
-yet. No 2026–27 feed is loaded: a feed needs its game stored as `final`, which
-needs its box score.
+2026-12-16. Load them with `--season 2027` once their games are stored as `final`.
+On the rehearsal copy all 396 loaded in 28 seconds: 320 reconciled, 36 mismatched,
+39 contradicted, 1 unverified, and 1.99 % of their plus-minus lines failed. The
+other 101 games finished by 2026-12-30 have no feed.
 
 To add games, the owner supplies a newer export. Restore it in its own container,
 check its counts and hash, rehearse, then run the load with the new container and

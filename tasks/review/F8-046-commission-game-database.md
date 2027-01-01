@@ -54,8 +54,8 @@ The release steps below still need the owner's instructions.
 | Historical events, 2014–15 to 2025–26 | **Rehearsed** | v5 loaded 14,435 of 14,435 games. Both audits passed. The second load wrote zero rows |
 | Lineups, per game | **Filtered use** | v5 reconciled 12,907 games. Require a current reconciled feed and report the 1,528 exclusions |
 | Impact features on all games | **Gate passes** | 5,423 of 306,773 published lines failed (1.768 % against a 2 % limit). 0.98 % from 2019–20 on, but 2.83 % in the five seasons before |
-| Season in progress | **Being acquired** | 497 finished games had no cached box score; the owner approved the four batches on 2027-01-01 |
-| Daily refresh | **Ready after that** | Rehearsed: 30 team-seasons, 1,231 games, zero writes on repeat |
+| Season in progress | **Ready to load** | All 497 missing box scores are archived. On the rehearsal copy they load with nothing refused, and 396 of them have play-by-play |
+| Daily refresh | **Ready after the merge** | Rehearsed: 30 team-seasons, 1,231 games (497 final), zero writes on repeat |
 
 Rules, per-season results and limits:
 [Play-by-play archive](../../docs/validation/PLAY_BY_PLAY_ARCHIVE.md).
@@ -79,7 +79,7 @@ Rules, per-season results and limits:
 | Location | State |
 |---|---|
 | `nba_postgres` / `nba` | Untouched: `0012`, 14,435 games, 505 MB |
-| `nba_postgres` / `nba_test_f8046_v5_20270101` | Fresh v5 rehearsal, `0014`, 12 historical seasons, 3,173 MB. The evidence for this card |
+| `nba_postgres` / `nba_test_f8046_v5_20270101` | v5 rehearsal, `0014`, 3,251 MB: 12 historical seasons with the seven formerly refused games, and 2026–27 to 2026-12-30. The evidence for this card |
 | `nba_espn_archive_20261219` / `espn_archive` | Source archive, read-only use. The dump's SHA-256 was recomputed and matches |
 | `D:\nba-backups\nba-20261231T202757Z-58766774` | Pre-change backup; verified again and restored on 2027-01-01 |
 
@@ -97,8 +97,9 @@ the ESPN dump over `nba`.
 - [x] The owner instructed on 2027-01-01 to review the draft and finish the development.
 - [x] **Commit, push and open the PR** (owner, 2027-01-01).
 - [ ] **Merge.**
-- [ ] **Upgrade and load `nba`**, after the merge: backup, `0013` and `0014`, then the events.
-- [x] **Acquire the four catch-up batches** (owner, 2027-01-01): 497 pages, one batch at a time, each checked before the next is approved.
+- [ ] **Upgrade and load `nba`**, after the merge: *Release, in order* below. Decide there whether to add the seven older games.
+- [x] **Acquire the four catch-up batches** (owner, 2027-01-01, in two instructions): 497 requests, 497 pages, no failure.
+- [x] **Small source errors load with a warning** (owner, 2027-01-01): a final score or a player counter off by up to 2, or a team's minutes by up to 2 minutes. `BUSINESS_RULES.md`, *Loading finished games*. First case: `202610280CHI`, 6 seconds short.
 - [x] **Shared-clock points** (owner, 2027-01-01): asked for the best approach after a proposal to credit some free throws to the changed lineup. Adopted as one rule for all seasons, chosen on evidence that uses no plus-minus. The 2 % limit and its denominator did not change.
 
 # Acceptance criteria
@@ -107,7 +108,7 @@ the ESPN dump over `nba`.
 - [x] Apply portable lineage and the public player key constraint after checking every existing row (on the copy; `nba` is the owner's step).
 - [x] Load source-versioned feeds, events, participants and period lineups for eligible core games. Keep unresolved actor ids and original source fields, measure score, period and plus-minus discrepancies, and prove a no-op rerun. Document the seven excluded core identities.
 - [x] Rehearse v5 on a fresh restore. Record the structural audit, gate and rerun counts. Refresh the downstream feature cards with those figures.
-- [x] Validate mutable team pages and immutable box scores before publishing them. Provide bounded catch-up with reviewed manifests, then run both guarded offline loaders. Verify rerun behavior. The catch-up itself has run only against mock HTTP.
+- [x] Validate mutable team pages and immutable box scores before publishing them. Provide bounded catch-up with reviewed manifests, then run both guarded offline loaders. Verify rerun behavior. The catch-up acquired its first 497 pages on 2027-01-01.
 - [x] Audit official stats, identity, game scope, database and API readiness, backups, freshness and the procedure for daily updates. Preserve published game totals and existing source data.
 
 # Scope
@@ -138,26 +139,32 @@ The v5 rehearsal is recorded below.
 2. Stop writers and the API. Take and verify a fresh backup.
 3. Preflight `0013` and `0014`, then `uv run alembic upgrade head`, following
    [the handover](../../docs/validation/MIGRATION_HEAD_HANDOVER.md).
-4. Load the events and audit them, following
+4. Load 2026–27: steps 4 and 5 of the daily procedure in
+   [the refresh guide](../../docs/validation/CURRENT_SEASON_REFRESH.md#daily-procedure),
+   with `--as-of 2026-12-31`. The box scores are archived, so this makes no request.
+5. Optional: `backfill games` for 2017, 2018, 2023 and 2024 adds the seven games
+   the old limits refused. About 12 minutes.
+6. Load the events of 2015 to 2027 and audit them, following
    [the archive guide](../../docs/validation/PLAY_BY_PLAY_ARCHIVE.md#load-or-reload).
-   About 15 minutes; `nba` grows to about 3.2 GB.
-5. Acquire the four batches, then run the daily procedure in
-   [the refresh guide](../../docs/validation/CURRENT_SEASON_REFRESH.md#daily-procedure).
-6. Back up again.
-
-Steps 2–4 and step 5 are independent: either can go first after the merge.
+   About 15 minutes; `nba` grows to about 3.3 GB. After step 5, never before it:
+   the audit reports a stored game without a feed.
+7. Back up again. From then on, run the daily procedure.
 
 ## Catch-up batches
 
-The 2027-01-01 offline refresh stopped at the 150-page ceiling. The four
-drafts cover all 497 missing games once each. All passed the offline dry run.
+Acquired on 2027-01-01 at 10 requests a minute. No rate limit, failed download or
+wrong page. Each manifest is `tasks/manifests/F8-046-NBA_2027-box-scores-batch-<n>-20270101.json`
+and each report `reports/current-season/catch-up-batch-<n>-20270101.json`.
 
-| Draft in `reports/f8-046/` | First game | Last game | Requests |
-|---|---|---|---:|
-| `batch-1.draft.json` | 202610200DET | 202611090DET | 150 |
-| `batch-2.draft.json` | 202611090GSW | 202611300DET | 150 |
-| `batch-3.draft.json` | 202611300HOU | 202612230PHI | 150 |
-| `batch-4.draft.json` | 202612230PHO | 202612300UTA | 47 |
+| Batch | First game | Last game | Requests | Archived |
+|---|---|---|---:|---:|
+| 1 | 202610200DET | 202611090DET | 150 | 150 |
+| 2 | 202611090GSW | 202611300DET | 150 | 150 |
+| 3 | 202611300HOU | 202612230PHI | 150 | 150 |
+| 4 | 202612230PHO | 202612300UTA | 47 | 47 |
+
+`plan-current-season-catch-up` now answers "Every scored game has an archived box score"
+for the schedule of 2026-12-31.
 
 # Durable knowledge updates
 
@@ -190,9 +197,9 @@ Branch review used offline dependencies and local test databases.
 
 | Check | Result |
 |---|---|
-| Unit tests, four parallel shards | 2,220 passed, 0 failed |
+| Unit tests, eight parallel shards, after the looser limits | 2,229 passed, 0 failed |
 | `uv run ruff check .` | Passed |
-| `uv run mypy src/nba_data` | Passed, 124 files |
+| `uv run mypy src/nba_data` | Passed, 125 files |
 | `uv run python scripts/validate_postgres_local.py` | 339 passed, including upgrade, downgrade, schema check, the new feed version and audit cases |
 | `uv run python scripts/validate_tasks.py`, with and without `--all-worktrees` | Passed |
 | Catch-up dry runs on the four local drafts | 150 + 150 + 150 + 47 distinct games in order, 0 live requests |
@@ -217,6 +224,17 @@ the 2026-12-31 backup, whose dump matched its manifest hash.
 | Offline replay of v5 against the stored feeds | Equal in 14,435 of 14,435 games |
 
 Reports: `reports/f8-046/rehearsal-v5-20270101-*.json`.
+
+With the looser limits and the acquired box scores, on the same copy:
+
+| Step | Observed |
+|---|---|
+| `backfill games`, 2017, 2018, 2023, 2024 | The seven refused games load with a warning; the other 4,914 are unchanged |
+| `backfill current-season-games`, as of 2026-12-31 | 497 final, 734 scheduled, 0 refused, 0 missing. Repeat: no change |
+| Events of those seven games and of 2026–27 | 7 and 396 feeds added |
+| Structural audit | Exit 0, 0 problems |
+| Lineup gate | 5,607 of 315,654 lines fail (1.776 %). **Passed** |
+| `/api/v1/health/ready` | 200 |
 
 ## Earlier v4 rehearsal on `nba_test_f8046_v4_20270101_142955`
 
@@ -250,7 +268,7 @@ PowerShell, from this folder. Everything is offline and uses the disposable copy
 4. `uv run nba-data serve`, then open `http://127.0.0.1:8000/api/v1/health/ready`
 
 Expected result: step 2 exits 0 with `passed: true`, `impact_gate.passed: true` and
-`impact_gate.failing_share: 0.01768`. Step 3 reports only the pages not archived yet, and 0 live requests.
+`impact_gate.failing_share: 0.01776`. Step 3 reports 0 planned fetches and 0 live requests.
 Step 4 answers `{"status":"ready"}`.
 
 ## Manual sad path
@@ -268,8 +286,7 @@ Afterwards run `Remove-Item Env:DATABASE_URL`.
 
 - The lineup gate passes overall, not in every season: 2014–15, 2015–16, 2017–18 and 2018–19 are above 2 % on their own.
 - In 32 games of 2015–16, missing points are dated to the wrong quarter. Official quarter scores could correct them.
-- The catch-up command has never made a real request.
 - Eight games filled from NBA Stats stay contradicted; some of their events are filed under the wrong period.
 - In 754 games event totals disagree with the official score. They fall short in 731 (654 in 2015–16) and exceed it in 23.
-- 2026–27 events stop on 2026-12-16 and load only once their box scores are stored. Later games need a new export.
+- 2026–27 events stop on 2026-12-16. Later games need a new export.
 - The load records the archive's SHA-256 as given; it does not compute it.

@@ -10,11 +10,31 @@ revision. The worked example is `0008_drop_raw_schema`, the gap
 [the 2026-09-08 audit](PROJECT_DATABASE_AUDIT_2026-09-08.md) recorded as its
 first finding.
 
-## Pending: `0013` and `0014`, applied together
+## The gap, closed on 2027-01-01: `0013` and `0014`, applied together
 
-`nba` is at `0012` and the repository head is `0014_game_event_feeds`. One
-`alembic upgrade head` applies both in one transaction, so the steps under
-`0013` below cover both with these additions:
+`nba` is at `0014_game_event_feeds`, the repository head. The owner instructed the
+merge, upgrade and load on 2027-01-01. The run used merged `origin/main` at `0a93c80`.
+
+| Step | Observed |
+|---|---|
+| Target before | `0012_ml_predictions`, 505 MB, 14,435 games, 2,693 players, no connections |
+| Backup before | `D:/nba-backups/nba-20270101T182444Z-8323bf0d`, verified. Dump 32,886,564 B, SHA-256 `758c716e93817e62d5645b639d3fa560b734c7c1a9f26ed5cba4ca5305922ea1` |
+| Preflight | Exit 0 for both: 51 refusal counts, 82,027 pairs, 0 players without an id |
+| `uv run alembic upgrade head` | `0012` → `0013` → `0014`, exit 0, 14 s. `alembic check` finds no difference. Row counts unchanged |
+| `VACUUM (ANALYZE)` of `stats` | Done |
+| Both data validators | Exit 0 after the upgrade and again after the loads |
+| 2026–27 identity and games, as of 2026-12-31 | 30 team-seasons; 497 final, 734 scheduled, 0 refused; 77 players created; 167 s |
+| `backfill games`, 2017, 2018, 2023, 2024 | The seven formerly refused games added, 4,914 unchanged; 1,036 s |
+| `backfill play-by-play`, 2015 to 2027 | 14,838 feeds, 6,938,069 events; 890 s |
+| `validate play-by-play` | Exit 0, 0 problems, identical to the rehearsal. Gate 5,607 of 315,654 (1.776 %), passed |
+| Readiness | `200 {"status":"ready"}` |
+| Target after | 3,279 MB, 14,939 final games, 2,770 players |
+| Backup after | `D:/nba-backups/nba-20270101T190619Z-73ecfded`, verified. Dump 271,973,758 B, SHA-256 `2992870acee39000464472424d7c525ee92496b817394b2d5dd0a9526e0ad235` |
+
+Reports: `reports/f8-046/nba-release/`.
+
+One `alembic upgrade head` applies both in one transaction, so the steps under
+`0013` below covered both with these additions:
 
 - **Merge first.** F8-046 carries the readers that require `0014`. Between that
   merge and the upgrade, the API answers `503 Database schema not ready`.
@@ -259,7 +279,7 @@ uv run alembic upgrade head
 uv run alembic current
 ```
 
-Expect the current repository head (`0014_game_event_feeds` once F8-046 merges),
+Expect the current repository head (`0014_game_event_feeds` since 2027-01-01),
 matching `uv run alembic heads`. The examples below retain the `0008` history.
 
 ```bash

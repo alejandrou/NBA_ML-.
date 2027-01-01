@@ -51,11 +51,11 @@ The release steps below still need the owner's instructions.
 | Area | Verdict | Evidence |
 |---|---|---|
 | Official data, 2000–2026 | **Ready** | On the upgraded copy, `validate official-stats` and `validate offline-database` pass with no issue |
-| Historical events, 2014–15 to 2025–26 | **Rehearsed** | v5 loaded 14,435 of 14,435 games. Both audits passed. The second load wrote zero rows |
+| Historical events, 2014–15 to 2025–26 | **Loaded in `nba`** | v5 loaded 14,435 of 14,435 games in the rehearsal. Both audits passed. The second load wrote zero rows |
 | Lineups, per game | **Filtered use** | v5 reconciled 12,907 games. Require a current reconciled feed and report the 1,528 exclusions |
 | Impact features on all games | **Gate passes** | 5,423 of 306,773 published lines failed (1.768 % against a 2 % limit). 0.98 % from 2019–20 on, but 2.83 % in the five seasons before |
-| Season in progress | **Ready to load** | All 497 missing box scores are archived. On the rehearsal copy they load with nothing refused, and 396 of them have play-by-play |
-| Daily refresh | **Ready after the merge** | Rehearsed: 30 team-seasons, 1,231 games (497 final), zero writes on repeat |
+| Season in progress | **Loaded in `nba`** | 497 final games to 2026-12-30, nothing refused; 396 of them have play-by-play |
+| Daily refresh | **Ready** | Rehearsed: 30 team-seasons, 1,231 games (497 final), zero writes on repeat |
 
 Rules, per-season results and limits:
 [Play-by-play archive](../../docs/validation/PLAY_BY_PLAY_ARCHIVE.md).
@@ -78,7 +78,7 @@ Rules, per-season results and limits:
 
 | Location | State |
 |---|---|
-| `nba_postgres` / `nba` | Untouched: `0012`, 14,435 games, 505 MB |
+| `nba_postgres` / `nba` | Released 2027-01-01: `0014`, 14,939 final games, 14,838 event feeds, 3,279 MB |
 | `nba_postgres` / `nba_test_f8046_v5_20270101` | v5 rehearsal, `0014`, 3,251 MB: 12 historical seasons with the seven formerly refused games, and 2026–27 to 2026-12-30. The evidence for this card |
 | `nba_espn_archive_20261219` / `espn_archive` | Source archive, read-only use. The dump's SHA-256 was recomputed and matches |
 | `D:\nba-backups\nba-20261231T202757Z-58766774` | Pre-change backup; verified again and restored on 2027-01-01 |
@@ -96,8 +96,8 @@ the ESPN dump over `nba`.
 - [x] The owner approved the 2027 standing manifest and one refresh as of 2026-12-31. That run was used.
 - [x] The owner instructed on 2027-01-01 to review the draft and finish the development.
 - [x] **Commit, push and open the PR** (owner, 2027-01-01).
-- [ ] **Merge.**
-- [ ] **Upgrade and load `nba`**, after the merge: *Release, in order* below. Decide there whether to add the seven older games.
+- [x] **Merge** (PR #79, `0a93c80`, 2027-01-01).
+- [x] **Upgrade and load `nba`** (owner, 2027-01-01), with the seven older games. Evidence: [the handover](../../docs/validation/MIGRATION_HEAD_HANDOVER.md).
 - [x] **Acquire the four catch-up batches** (owner, 2027-01-01, in two instructions): 497 requests, 497 pages, no failure.
 - [x] **Small source errors load with a warning** (owner, 2027-01-01): a final score or a player counter off by up to 2, or a team's minutes by up to 2 minutes. `BUSINESS_RULES.md`, *Loading finished games*. First case: `202610280CHI`, 6 seconds short.
 - [x] **Shared-clock points** (owner, 2027-01-01): asked for the best approach after a proposal to credit some free throws to the changed lineup. Adopted as one rule for all seasons, chosen on evidence that uses no plus-minus. The 2 % limit and its denominator did not change.
@@ -133,7 +133,7 @@ for events, and a repeatable play-by-play source for the season in progress.
 
 ## Release, in order
 
-The v5 rehearsal is recorded below.
+Done on 2027-01-01, every step including 5. The v5 rehearsal is recorded below.
 
 1. Commit, push and merge. Until `nba` is upgraded, the API answers 503 from merged code.
 2. Stop writers and the API. Take and verify a fresh backup.
@@ -277,8 +277,8 @@ Step 4 answers `{"status":"ready"}`.
 2. `uv run nba-data acquisition acquire-current-season-catch-up reports/f8-046/batch-1.draft.json --owner-approved --execute-approved-manifest` (still a draft)
 3. `$env:DATABASE_URL = "postgresql+psycopg://nba:nba@127.0.0.1:5432/nba"`, then `uv run nba-data backfill play-by-play --season 2026 --source-container nba_espn_archive_20261219 --archive-sha256 063315fd3cd27c3e3dbfdaa19b1e6788773188a4091722ef2386e1c4ae7b5b0b --execute-approved-play-by-play-backfill`
 
-Expected result: 1 exits 1 and 2 exits 2, both before any request. 3 exits 1 without
-connecting, because this code is not merged.
+Expected result: 1 exits 1 and 2 exits 2, both before any request. 3 exited 1 without
+connecting while this code was unmerged. Since the merge it runs: do not repeat it as a test.
 
 Afterwards run `Remove-Item Env:DATABASE_URL`.
 

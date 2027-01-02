@@ -61,11 +61,57 @@ per game. Most metrics are a published column as it is. The computed ones:
 - **League rates** sum every aggregate row of that season and season type,
   qualified or not. A row with a blank column a rate needs is left out of both
   sides, and the report counts it. None is, in any loaded season.
-- **Shrinkage** pulls a small sample toward the league rate: K is 100 attempts
-  for threes, 50 for free throws, 50 at the rim. These values are provisional;
-  `F8-027` confirms or replaces them before anything is stored.
+- **Shrinkage** pulls a small sample toward the league rate: K is 300 attempts
+  for threes, 50 for free throws, 100 at the rim. "How the shrinkage constants
+  were chosen", below, has the evidence.
 - **Rim attempts are estimates**, from a share published to three places. They
   are not whole numbers and are not rounded to any.
+
+## How the shrinkage constants were chosen
+
+K is the number of league-average attempts added to a player's own. The first
+values came from Spreadsheet Sports (100, 50, 50), which gives no reason for them.
+On 2027-01-01 they were measured against 27 loaded regular seasons, under a rule
+fixed before any result was seen:
+
+- **Question:** which K, applied to a player's season, best predicts his raw rate
+  the next season? Candidates: 0, 10, 25, 50, 75, 100, 150, 200, 300, 400, 600.
+- **Pairs:** every player with attempts in both seasons. The league rate is the
+  first season's. The loss is the squared error weighted by the second season's
+  attempts.
+- **Choice:** the lowest loss on pairs starting in 2000 to 2022, the smaller K on a
+  tie. It replaces the site's constant only if its loss on the held-out pairs,
+  starting in 2023 to 2025, is below 99 % of the site constant's.
+
+| Rate | Pairs, fit / held-out | Site K | Best K in the fit | Held-out loss, site → best | Ratio | K used |
+|---|---|---|---|---|---|---|
+| `fg3` | 7481 / 1281 | 100 | 300 | 0.001820 → 0.001719 | 94.4 % | **300** |
+| `ft` | 8547 / 1299 | 50 | 25 | 0.003299 → 0.003284 | 99.6 % | **50** |
+| `rim_fg` | 8661 / 1321 | 50 | 100 | 0.003448 → 0.003339 | 96.9 % | **100** |
+
+- No shrinkage at all is far worse than the K used: it raises the held-out loss
+  by 106 % for threes, 71 % for free throws, and 86 % at the rim.
+- **The pull is strong for everyone, not only for small samples.** For the median
+  qualified player of 2025-26, his own shots carry about 41 % of `fg3`, 69 % of
+  `ft`, and 50 % of `rim_fg`; the league rate carries the rest. In the postseason
+  they carry about 11 %, 31 %, and 15 %, so an adjusted postseason rate is mostly
+  the league's. It estimates his level, not what he shot: that is `pg_fg3` and
+  `pg_ft`.
+- **By decade** of the first season (2000s, 2010s, 2020s), the lowest loss is at
+  300, 300, 400 for threes; 25, 25, 50 for free throws; 100 in all three at the
+  rim. The 2020s include the held-out pairs. One constant per rate is kept for
+  every era and position.
+- Only players who returned for a next season are measured, and only regular
+  seasons. The postseason uses the same constants.
+- The league's drift from one season to the next is not corrected.
+
+```bash
+uv run nba-data features evaluate-shrinkage --output <dir>
+```
+
+It reads in a read-only transaction and writes `shrinkage-evaluation.json`, with
+the loss of every candidate. It stops if any season from 2000 to 2026 has no rows,
+or gives no pairs for a rate. Its output does not depend on the constants in use.
 
 ## Null is never zero
 

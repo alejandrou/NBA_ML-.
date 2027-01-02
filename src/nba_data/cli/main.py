@@ -1159,6 +1159,48 @@ def features_report_player_metrics(
     console.print_json(data=summary)
 
 
+@features_app.command("evaluate-shrinkage")
+def features_evaluate_shrinkage(output: Path = _FEATURES_OUTPUT_OPTION) -> None:
+    """Measure which shrinkage priors best predict the next season; never writes the database."""
+
+    from nba_data.features.player_season_inputs import load_player_season_inputs
+    from nba_data.features.shrinkage_evaluation import SEASONS, evaluate_shrinkage
+    from nba_data.ml.artifact import ArtifactConflictError, publish_text
+
+    report_path = output / "shrinkage-evaluation.json"
+    engine = create_db_engine(get_settings())
+    try:
+        with create_session_factory(engine)() as session:
+            # One snapshot for every season, and the database refuses any write.
+            session.connection(
+                execution_options={
+                    "isolation_level": "REPEATABLE READ",
+                    "postgresql_readonly": True,
+                }
+            )
+            seasons = {
+                season: load_player_season_inputs(
+                    session, season_year=season, season_type=SeasonType.REGULAR
+                )
+                for season in SEASONS
+            }
+        report = evaluate_shrinkage(seasons)
+        publish_text(report_path, json.dumps(report, indent=2) + "\n")
+    except (ArtifactConflictError, OSError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    finally:
+        engine.dispose()
+
+    shown = ("pairs", "rows_skipped", "site_prior", "best_fit_prior", "outcome", "prior")
+    console.print_json(
+        data={
+            **{rate: {key: entry[key] for key in shown} for rate, entry in report["rates"].items()},
+            "output_path": str(report_path.resolve()),
+        }
+    )
+
+
 def _refresh_planner_statistics(
     bind: Engine | Connection, schemas: tuple[str, ...] = LOADED_SCHEMAS
 ) -> None:

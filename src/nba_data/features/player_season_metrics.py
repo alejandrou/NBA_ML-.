@@ -20,10 +20,11 @@ from nba_data.features.dictionary import METRICS, LeagueRate, MetricDefinition
 
 PLAYER_METRICS_DEFINITION_VERSION = "player-season-metrics-v1"
 
-# Attempts at the league rate added to a player's own. Provisional until F8-027.
-SHRINKAGE_FG3 = Decimal(100)
+# Attempts at the league rate added to a player's own. Measured by
+# `shrinkage_evaluation`; docs/architecture/PLAYER_METRICS.md has the numbers.
+SHRINKAGE_FG3 = Decimal(300)
 SHRINKAGE_FT = Decimal(50)
-SHRINKAGE_RIM = Decimal(50)
+SHRINKAGE_RIM = Decimal(100)
 
 VALUE_QUANTUM = Decimal("0.0001")
 ARITHMETIC = Context(prec=28, rounding=ROUND_HALF_EVEN)
@@ -96,7 +97,7 @@ def compute_season_metrics(rows: Sequence[PlayerSeasonInputs]) -> SeasonMetrics:
 
     players: dict[str, Mapping[str, MetricValue]] = {}
     with localcontext(ARITHMETIC):
-        league = _league_rates(rows)
+        league = league_rates(rows)
         for row in rows:
             if row.player_id in players:
                 raise ValueError(f"{row.player_id}: player appears twice")
@@ -143,7 +144,11 @@ def _league(league: LeagueRates, rate: LeagueRate) -> Decimal:
     return value
 
 
-def _shrunk(makes: Decimal, attempts: Decimal, prior: Decimal, league_rate: Decimal) -> Decimal:
+def shrunk_rate(makes: Decimal, attempts: Decimal, prior: Decimal, league_rate: Decimal) -> Decimal:
+    # A player at the league rate stays there for every K. Reweighting a
+    # repeating decimal like 1/3 can otherwise break an exact tie in fit loss.
+    if attempts and makes / attempts == league_rate:
+        return league_rate
     return (makes + prior * league_rate) / (attempts + prior)
 
 
@@ -184,21 +189,21 @@ def _rim_fg(row: PlayerSeasonInputs, league: LeagueRates) -> Decimal:
     makes, attempts = _rim_makes_and_attempts(row)
     if attempts == 0:
         raise _NullMetric(NullReason.NO_ATTEMPTS)
-    return _shrunk(makes, attempts, SHRINKAGE_RIM, _league(league, LeagueRate.RIM_FG))
+    return shrunk_rate(makes, attempts, SHRINKAGE_RIM, _league(league, LeagueRate.RIM_FG))
 
 
 def _fg3(row: PlayerSeasonInputs, league: LeagueRates) -> Decimal:
     makes, attempts = _need(row, "totals.fg3"), _need(row, "totals.fg3a")
     if attempts == 0:
         raise _NullMetric(NullReason.NO_ATTEMPTS)
-    return _shrunk(makes, attempts, SHRINKAGE_FG3, _league(league, LeagueRate.FG3))
+    return shrunk_rate(makes, attempts, SHRINKAGE_FG3, _league(league, LeagueRate.FG3))
 
 
 def _ft(row: PlayerSeasonInputs, league: LeagueRates) -> Decimal:
     makes, attempts = _need(row, "totals.ft"), _need(row, "totals.fta")
     if attempts == 0:
         raise _NullMetric(NullReason.NO_ATTEMPTS)
-    return _shrunk(makes, attempts, SHRINKAGE_FT, _league(league, LeagueRate.FT))
+    return shrunk_rate(makes, attempts, SHRINKAGE_FT, _league(league, LeagueRate.FT))
 
 
 def _sce75(row: PlayerSeasonInputs, league: LeagueRates) -> Decimal:
@@ -283,23 +288,32 @@ LEAGUE_RATE_INPUTS: dict[LeagueRate, tuple[str, ...]] = {
 }
 
 
-def _league_rates(rows: Iterable[PlayerSeasonInputs]) -> LeagueRates:
+def rate_parts(row: PlayerSeasonInputs, rate: LeagueRate) -> tuple[Decimal, Decimal] | None:
+    """The row's numerator and denominator in a league rate; `None` if a column is blank."""
+
+    try:
+        return _LEAGUE_PARTS[rate](row)
+    except _NullMetric:
+        return None
+
+
+def league_rates(rows: Iterable[PlayerSeasonInputs]) -> LeagueRates:
     numerators = dict.fromkeys(LeagueRate, _ZERO)
     denominators = dict.fromkeys(LeagueRate, _ZERO)
     skipped = dict.fromkeys(LeagueRate, 0)
-    for row in rows:
-        for rate, parts in _LEAGUE_PARTS.items():
-            try:
-                numerator, denominator = parts(row)
-            except _NullMetric:
-                skipped[rate] += 1
-                continue
-            numerators[rate] += numerator
-            denominators[rate] += denominator
-    return LeagueRates(
-        rates={
-            rate: numerators[rate] / denominators[rate] if denominators[rate] else None
-            for rate in LeagueRate
-        },
-        rows_skipped=skipped,
-    )
+    with localcontext(ARITHMETIC):
+        for row in rows:
+            for rate in LeagueRate:
+                parts = rate_parts(row, rate)
+                if parts is None:
+                    skipped[rate] += 1
+                    continue
+                numerators[rate] += parts[0]
+                denominators[rate] += parts[1]
+        return LeagueRates(
+            rates={
+                rate: numerators[rate] / denominators[rate] if denominators[rate] else None
+                for rate in LeagueRate
+            },
+            rows_skipped=skipped,
+        )

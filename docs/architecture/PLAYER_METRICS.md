@@ -1,11 +1,11 @@
 # Player Metrics
 
-Generated player-season metrics: what each one is, who is ranked, and what the
-numbers do not say. The code is `src/nba_data/features/`; this document is the
-definition in words.
+Generated player-season metrics, roles, and category scores: what each one is, who
+is ranked, and what the numbers do not say. The code is `src/nba_data/features/`;
+this document is the definition in words.
 
-**Status.** `player-season-metrics-v1` is computed and reported offline. Nothing
-is stored or served yet (`F8-030`, `F8-031`, `F6-023`).
+**Status.** `player-season-metrics-v1` and `player-roles-v1` are computed and
+reported offline. Nothing is stored or served yet (`F8-030`, `F8-031`, `F6-023`).
 
 ```bash
 uv run nba-data features report-player-metrics --season 2026 \
@@ -32,7 +32,7 @@ exits non-zero when the season has no rows.
 ## The 37 metrics
 
 `dictionary.py` holds the label, the one-sentence description, the unit, the
-direction, and the input columns of each.
+direction, the input columns, and the category weight of each.
 
 | Category | Metrics |
 |---|---|
@@ -170,6 +170,97 @@ decimals are not enough to store it: 2.3960 is a guard, and would read 2.40.
 - A style metric (`rim_rate`, `fg3r`, `corner3`) is ranked by its value. A high
   percentile means "does this a lot", not "is good".
 
+## Category scores
+
+A score is the weighted mean of a player's percentiles over the metrics of one
+category. It has two decimals and is computed for the league cohort and for his
+group's.
+
+| Category | Weights |
+|---|---|
+| scoring | `pts75` 2, `rts` 2, `rim_fg` 0.75, `ftr` 0.75 |
+| shooting | `fg3` 2, `fg3a75` 1.5, `ft` 1 |
+| creation | `sce75` 2, `ast` 1.5, `load` 1, `unast` 0.5, `tov` 0.5 |
+| defense | `stl` 1.5, `dbpm` 1.5, `dws48` 1, `drtg` 0.5 |
+| interior | `drb` 1.5, `blk` 1, `orb` 1 |
+| impact | `bpm` 2, `ws48` 1.5, `onoff` 1 |
+
+- The style metrics, `ts`, `vorp`, and the whole `box` category weigh nothing.
+- A metric without a percentile is left out, and its weight with it. When the
+  metrics present hold less than half of the category's weight, the score is null.
+- The number of metrics used travels with the score. If only 19 guards have an
+  on-off value, even those 19 get no on-off percentile in the guards cohort.
+  Their league scores can still use it.
+
+The JSON report counts scored and null results separately for each cohort.
+It sorts the available scores and reports the minimum, maximum, and nearest-rank
+quartiles. With 20 scores, `p50` is the tenth lowest. All five values are null
+when nobody has a score.
+
+**How to read a score:**
+
+- **It is not a percentile.** It averages percentiles, so 80 does not mean "better
+  than 80 %". Few players are near the top in every metric, so scores bunch toward
+  the middle.
+- **The weights are a judgement.** They were not fitted to any outcome.
+- **A missing metric does not count against the player.** One who never attempted a
+  three has no `fg3`; his shooting score rests on `fg3a75` and `ft`. The number of
+  metrics used shows it: 2 instead of 3.
+- A score inherits the limits of its metrics, below. Defense above all.
+
+## Roles
+
+Each qualified player can receive one offensive and one defensive role. The rules are
+fixed thresholds, tried in order; the first that holds decides. Percentages are in
+the source's units. "Position" is the estimate above, 3PAr is `fg3r`, and the rim
+rate is `rim_rate`.
+
+| # | Offensive role | Rule |
+|---|---|---|
+| 1 | `primary_creator` | AST% ≥ 28 and USG% ≥ 20 |
+| 2 | `go_to_scorer` | USG% ≥ 28 |
+| 3 | `secondary_handler` | AST% ≥ 18 and USG% ≥ 18 |
+| 4 | `connector` | AST% ≥ 20 and USG% < 18 |
+| 5 | `interior_scorer` | position ≥ 3.6, USG% ≥ 21, and 3PAr < .25 |
+| 6 | `rim_runner` | rim rate ≥ .45 and 3PAr < .15 |
+| 7 | `stretch_big` | position ≥ 4.0 and 3PAr ≥ .30 |
+| 8 | `spot_up_shooter` | 3PAr ≥ .45 and at least 80 % of made threes assisted |
+| 9 | `slasher` | position < 3.6, rim rate ≥ .30, and USG% ≥ 18 |
+| 10 | `play_finisher` | everyone else |
+
+| # | Defensive role | Rule |
+|---|---|---|
+| 1 | `rim_protector` | BLK% ≥ 4.5 |
+| 2 | `rebounder` | position ≥ 3.6 and DRB% ≥ 24 |
+| 3 | `versatile_defender` | STL% ≥ 1.5, BLK% ≥ 1.8, and DBPM ≥ 0.5 |
+| 4 | `ball_hawk` | STL% ≥ 2.3 |
+| 5 | `rebounder` | position ≥ 2.4 and DRB% ≥ 22 |
+| 6 | `big_helper` | position ≥ 3.6 |
+| 7 | `perimeter_helper` | everyone else |
+
+- `rebounder` appears twice on purpose: the second rule admits wings.
+- **Blanks.** A rule with a blank input does not hold. Without USG% or AST% there is
+  no offensive role; without STL%, BLK%, or DRB%, no defensive one. Any other
+  blank only skips the rules that need it, so a player with no position estimate can
+  end up in "everyone else".
+- **In the 27 loaded seasons** every qualified player has both roles. The only blank
+  is the assisted share of players who made no three.
+- Unqualified players have no role.
+
+**How to read a role:**
+
+- **It describes a statistical profile, not a coach's assignment.** Nobody observed
+  who he guarded or which plays were drawn for him.
+- **A threshold is a hard edge.** USG% 27.9 and 28.0 can be two roles. Of the
+  players qualified in two seasons in a row, 59 % to 71 % keep their offensive role
+  and 68 % to 79 % their defensive one, depending on the year.
+- **The thresholds do not move with the era.** `spot_up_shooter` has 48 of 350
+  players in 2015-16 and 104 of 379 in 2025-26; `interior_scorer` goes from 27 to 6.
+  The league changed, not the rule.
+- **`play_finisher` is what is left over,** not a skill. It includes scorers with a
+  USG% of 20 to 27 who take neither many threes nor many shots at the rim.
+- **`rim_protector` sees blocks only.** The lineup-based criterion waits for `F8-040`.
+
 ## What these metrics do not measure
 
 - **No overall score.** One number would be a ranking nobody has validated.
@@ -185,6 +276,7 @@ decimals are not enough to store it: 2.3960 is a guard, and would read 2.40.
 
 ## Changing a definition
 
-Any change to a formula, constant, cohort, qualification, or percentile rule
-mints a new `PLAYER_METRICS_DEFINITION_VERSION`. Until `F8-031` stores the first
-row, `v1` may still be edited.
+Any change to a formula, constant, cohort, qualification, percentile rule, or
+category weight mints a new `PLAYER_METRICS_DEFINITION_VERSION`. A change to a role
+rule mints a new `PLAYER_ROLES_DEFINITION_VERSION`. Until `F8-031` stores the first
+row, both `v1` may still be edited.

@@ -281,9 +281,11 @@ def test_each_league_rate_lists_the_columns_it_reads(rate: LeagueRate) -> None:
         # Shares and shooting percentages are fractions.
         ("advanced", {"ts_pct": ".615", "fg3a_per_fga_pct": ".250"}, ["0.615", "0.25"]),
         ("shooting", {"pct_fga_00_03": ".270", "fg_pct_00_03": ".625"}, ["0.27", "0.625"]),
+        ("shooting", {"pct_ast_fg3": ".800"}, ["0.8"]),
         ("per_game", {"fg_pct": ".440"}, ["0.44"]),
         # The advanced rate columns and the court shares are 0-100.
         ("advanced", {"ast_pct": "28.0", "usg_pct": "31.9", "stl_pct": "1.5"}, ["28.0", "31.9", "1.5"]),
+        ("advanced", {"blk_pct": "4.5", "drb_pct": "24.0", "dbpm": "-0.5"}, ["4.5", "24.0", "-0.5"]),
         ("pbp", {"pct_1": "97", "pct_2": "3"}, ["97", "3"]),
     ],
 )  # fmt: skip

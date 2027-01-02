@@ -1154,7 +1154,7 @@ def features_report_player_metrics(
 
     summary = _summarize_report(report, report_path)
     # These maps already contain counts. Their lengths only count the keys.
-    for key in ("missing_family_rows", "cohort_sizes", "position_sources"):
+    for key in ("missing_family_rows", "cohort_sizes", "position_sources", "roles"):
         summary[key] = report[key]
     console.print_json(data=summary)
 

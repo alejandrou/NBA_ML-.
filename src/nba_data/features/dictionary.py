@@ -1,4 +1,7 @@
-"""What each player-season metric is: the 37 entries of `player-season-metrics-v1`.
+"""What each player-season metric and role is, in words.
+
+The 37 metrics are those of `player-season-metrics-v1`, their category weights
+included; the roles are those of `player-roles-v1`, whose rules are in `roles.py`.
 
 Text and units only; the arithmetic is `player_season_metrics.FORMULAS`, under
 the same keys. An input is written `family.column`, the column of that family's
@@ -10,6 +13,7 @@ percentages are fractions (`0.615`), while the `advanced` rate columns
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 from enum import StrEnum
 
 
@@ -64,6 +68,8 @@ class MetricDefinition:
     display_order: int
     # The player's own columns. What a league rate reads is `LEAGUE_RATE_INPUTS`.
     inputs: tuple[str, ...]
+    # What it counts for in its category's score; zero keeps it out.
+    weight: Decimal
     league_rate: LeagueRate | None = None
 
 
@@ -302,6 +308,17 @@ _ENTRIES: tuple[
     ),
 )  # fmt: skip
 
+# What each metric counts for in its category's score. The others count for nothing:
+# the style metrics, `ts` (`rts` says it), `vorp` (it grows with minutes), and `box`.
+_WEIGHTS = {
+    "pts75": "2", "rts": "2", "rim_fg": "0.75", "ftr": "0.75",
+    "fg3": "2", "fg3a75": "1.5", "ft": "1",
+    "sce75": "2", "ast": "1.5", "load": "1", "unast": "0.5", "tov": "0.5",
+    "stl": "1.5", "dbpm": "1.5", "dws48": "1", "drtg": "0.5",
+    "drb": "1.5", "blk": "1", "orb": "1",
+    "bpm": "2", "ws48": "1.5", "onoff": "1",
+}  # fmt: skip
+
 METRICS: dict[str, MetricDefinition] = {
     key: MetricDefinition(
         key=key,
@@ -314,6 +331,7 @@ METRICS: dict[str, MetricDefinition] = {
         decimals=decimals,
         display_order=position,
         inputs=inputs,
+        weight=Decimal(_WEIGHTS.get(key, "0")),
         league_rate=league_rate,
     )
     for position, (
@@ -328,4 +346,93 @@ METRICS: dict[str, MetricDefinition] = {
         inputs,
         league_rate,
     ) in enumerate(_ENTRIES, start=1)
+}
+
+
+class OffensiveRole(StrEnum):
+    PRIMARY_CREATOR = "primary_creator"
+    GO_TO_SCORER = "go_to_scorer"
+    SECONDARY_HANDLER = "secondary_handler"
+    CONNECTOR = "connector"
+    INTERIOR_SCORER = "interior_scorer"
+    RIM_RUNNER = "rim_runner"
+    STRETCH_BIG = "stretch_big"
+    SPOT_UP_SHOOTER = "spot_up_shooter"
+    SLASHER = "slasher"
+    PLAY_FINISHER = "play_finisher"
+
+
+class DefensiveRole(StrEnum):
+    RIM_PROTECTOR = "rim_protector"
+    REBOUNDER = "rebounder"
+    VERSATILE_DEFENDER = "versatile_defender"
+    BALL_HAWK = "ball_hawk"
+    BIG_HELPER = "big_helper"
+    PERIMETER_HELPER = "perimeter_helper"
+
+
+@dataclass(frozen=True)
+class RoleDefinition:
+    label: str
+    description: str
+
+
+OFFENSIVE_ROLES: dict[OffensiveRole, RoleDefinition] = {
+    OffensiveRole.PRIMARY_CREATOR: RoleDefinition(
+        "Primary creator",
+        "Assists a very large share of his teammates' baskets and uses many possessions himself.",
+    ),
+    OffensiveRole.GO_TO_SCORER: RoleDefinition(
+        "Go-to scorer",
+        "Uses a very large share of his team's possessions, without a primary creator's assists.",
+    ),
+    OffensiveRole.SECONDARY_HANDLER: RoleDefinition(
+        "Secondary ball handler",
+        "Creates for himself and for others, but less than a primary creator.",
+    ),
+    OffensiveRole.CONNECTOR: RoleDefinition(
+        "Connector", "Assists many of his teammates' baskets while using few possessions himself."
+    ),
+    OffensiveRole.INTERIOR_SCORER: RoleDefinition(
+        "Interior scorer", "A big who uses many possessions and takes few of his shots from three."
+    ),
+    OffensiveRole.RIM_RUNNER: RoleDefinition(
+        "Rim runner", "Takes about half of his shots or more at the rim and very few from three."
+    ),
+    OffensiveRole.STRETCH_BIG: RoleDefinition(
+        "Stretch big", "A big who takes a large share of his shots from three."
+    ),
+    OffensiveRole.SPOT_UP_SHOOTER: RoleDefinition(
+        "Spot-up shooter",
+        "Takes about half of his shots or more from three, and most of his made threes are assisted.",
+    ),
+    OffensiveRole.SLASHER: RoleDefinition(
+        "Slasher",
+        "A guard or wing who takes a large share of his shots at the rim and is regularly involved.",
+    ),
+    OffensiveRole.PLAY_FINISHER: RoleDefinition(
+        "Play finisher", "Matches none of the other offensive profiles."
+    ),
+}
+
+DEFENSIVE_ROLES: dict[DefensiveRole, RoleDefinition] = {
+    DefensiveRole.RIM_PROTECTOR: RoleDefinition(
+        "Rim protector", "Blocks a very large share of opponents' two-point shots."
+    ),
+    DefensiveRole.REBOUNDER: RoleDefinition(
+        "Rebounder", "A big or wing who takes a large share of the available defensive rebounds."
+    ),
+    DefensiveRole.VERSATILE_DEFENDER: RoleDefinition(
+        "Versatile defender",
+        "Gets both steals and blocks, with an above-average defensive box plus-minus.",
+    ),
+    DefensiveRole.BALL_HAWK: RoleDefinition(
+        "Ball hawk", "Ends a large share of opponent possessions with a steal."
+    ),
+    DefensiveRole.BIG_HELPER: RoleDefinition(
+        "Big helper", "A big who matches none of the other defensive profiles."
+    ),
+    DefensiveRole.PERIMETER_HELPER: RoleDefinition(
+        "Perimeter helper", "Matches none of the other defensive profiles."
+    ),
 }

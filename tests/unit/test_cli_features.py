@@ -13,7 +13,7 @@ from typer.testing import CliRunner
 from nba_data.cli import main
 from nba_data.domain.stat_dimensions import SeasonType, StatFamily
 from nba_data.features import player_season_inputs
-from nba_data.features.dictionary import METRICS
+from nba_data.features.dictionary import METRICS, DefensiveRole, OffensiveRole
 from nba_data.features.player_season_metrics import PlayerSeasonInputs
 
 runner = CliRunner()
@@ -105,7 +105,7 @@ def test_the_report_covers_the_season(database: _Database, tmp_path: Path) -> No
     assert report["cohort_sizes"] == {"league": 25, "guards": 25, "wings": 0, "bigs": 0}
     assert report["position_sources"] == {"court_share": 25, "listed_position": 1}
     summary = json.loads(result.stdout)
-    for key in ("missing_family_rows", "cohort_sizes", "position_sources"):
+    for key in ("missing_family_rows", "cohort_sizes", "position_sources", "roles"):
         assert summary[key] == report[key]
     assert report["league_rates"]["fg3"] == {"value": "0.4000", "rows_skipped": 0}
     assert list(report["metrics"]) == list(METRICS)
@@ -117,9 +117,82 @@ def test_the_report_covers_the_season(database: _Database, tmp_path: Path) -> No
     assert fg3["qualified_nulls"]["no_attempts"] == 1
 
 
-def test_the_extremes_name_five_players_from_each_end(
+def test_the_report_counts_the_roles_of_qualified_players(
     database: _Database, tmp_path: Path
 ) -> None:
+    database.rows = [
+        *_rows(),
+        make_row("unknown01", totals__mp=900, advanced__ast_pct=None, advanced__stl_pct=None),
+        make_row("blocker01", totals__mp=900, advanced__usg_pct=10, advanced__blk_pct=5),
+    ]
+
+    _run(tmp_path)
+
+    roles = json.loads((tmp_path / "player-metrics-2026-regular.json").read_text("utf-8"))["roles"]
+    assert roles["definition_version"] == "player-roles-v1"
+    assert list(roles["offensive"]) == [*OffensiveRole, "null"]
+    assert list(roles["defensive"]) == [*DefensiveRole, "null"]
+    # `bench01` did not qualify, so it is in no count.
+    assert {role: n for role, n in roles["offensive"].items() if n} == {
+        "primary_creator": 25, "connector": 1, "null": 1,
+    }  # fmt: skip
+    assert {role: n for role, n in roles["defensive"].items() if n} == {
+        "rim_protector": 1, "perimeter_helper": 25, "null": 1,
+    }  # fmt: skip
+
+
+def test_the_report_gives_the_distribution_of_each_category_score(
+    database: _Database, tmp_path: Path
+) -> None:
+    database.rows = _rows()
+
+    _run(tmp_path)
+
+    report = json.loads((tmp_path / "player-metrics-2026-regular.json").read_text("utf-8"))
+    scores = report["category_scores"]
+    assert list(scores) == ["scoring", "shooting", "creation", "defense", "interior", "impact"]
+    # 25 different `bpm`, percentiles 2 to 98 in steps of 4, and everyone tied in the rest:
+    # (2 × bpm + 2.5 × 50) / 4.5. The quarters are the 7th, 13th, and 19th players.
+    everyone = {
+        "scored": 25, "null": 0,
+        "min": "28.67", "p25": "39.33", "p50": "50.00", "p75": "60.67", "max": "71.33",
+    }  # fmt: skip
+    nobody = dict.fromkeys(("min", "p25", "p50", "p75", "max"))
+    assert scores["impact"] == {
+        "league": everyone,
+        "guards": everyone,
+        "wings": {"scored": 0, "null": 0, **nobody},
+        "bigs": {"scored": 0, "null": 0, **nobody},
+    }
+
+
+def test_the_report_excludes_null_scores_from_the_quartiles(
+    database: _Database, tmp_path: Path
+) -> None:
+    database.rows = [*_rows()[:24], make_row("missing01", missing=[StatFamily.ADVANCED])]
+
+    result = _run(tmp_path)
+
+    assert result.exit_code == 0, result.output
+    report = json.loads((tmp_path / "player-metrics-2026-regular.json").read_text("utf-8"))
+    league = report["category_scores"]["impact"]["league"]
+    # The twelfth of 24 has a BPM percentile of 47.92 and two tied metrics at 50.
+    assert (league["scored"], league["null"], league["p50"]) == (24, 1, "49.08")
+
+
+def test_a_cohort_too_small_to_rank_reports_null_scores(
+    database: _Database, tmp_path: Path
+) -> None:
+    database.rows = _rows()[:19]
+
+    _run(tmp_path)
+
+    report = json.loads((tmp_path / "player-metrics-2026-regular.json").read_text("utf-8"))
+    league = report["category_scores"]["impact"]["league"]
+    assert (league["scored"], league["null"], league["p50"]) == (0, 19, None)
+
+
+def test_the_extremes_name_five_players_from_each_end(database: _Database, tmp_path: Path) -> None:
     database.rows = _rows()
 
     _run(tmp_path)

@@ -107,7 +107,7 @@ _ENTRIES: tuple[
     ),
     (
         _S.SCORING, "rim_fg", "Rim accuracy (adjusted)",
-        "Share of shots within three feet that go in, pulled toward the league rate when he takes few.",
+        "Share of shots within three feet that go in, pulled toward the league rate, more the fewer he takes.",
         "(rim makes + K × league rim FG%) / (rim attempts + K); rim attempts = FGA × share of FGA at 0-3 ft",
         _U.FRACTION, _HIGHER, 3,
         ("totals.fga", "shooting.pct_fga_0_3", "shooting.fg_pct_0_3"), LeagueRate.RIM_FG,
@@ -126,7 +126,7 @@ _ENTRIES: tuple[
     ),
     (
         _S.SHOOTING, "fg3", "Three-point accuracy (adjusted)",
-        "Share of threes that go in, pulled toward the league rate when he takes few.",
+        "Share of threes that go in, pulled toward the league rate, more the fewer he takes.",
         "(3P + K × league 3P%) / (3PA + K)",
         _U.FRACTION, _HIGHER, 3, ("totals.fg3", "totals.fg3a"), LeagueRate.FG3,
     ),
@@ -150,7 +150,7 @@ _ENTRIES: tuple[
     ),
     (
         _S.SHOOTING, "ft", "Free-throw accuracy (adjusted)",
-        "Share of free throws that go in, pulled toward the league rate when he takes few.",
+        "Share of free throws that go in, pulled toward the league rate, more the fewer he takes.",
         "(FT + K × league FT%) / (FTA + K)",
         _U.FRACTION, _HIGHER, 3, ("totals.ft", "totals.fta"), LeagueRate.FT,
     ),

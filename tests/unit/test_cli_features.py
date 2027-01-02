@@ -1,4 +1,4 @@
-"""`nba-data features report-player-metrics`: a read-only report that never overwrites."""
+"""`nba-data features`: read-only reports that never overwrite a different one."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from metric_rows import make_row
+from metric_rows import RESERVE, make_row
 from typer.testing import CliRunner
 
 from nba_data.cli import main
@@ -46,12 +46,16 @@ class _Database:
         self.engine = _FakeEngine()
         self.rows: list[PlayerSeasonInputs] = []
         self.request: dict[str, Any] = {}
+        self.seasons: list[int] = []
+        self.empty_season: int | None = None
 
     def load(self, session: object, **request: Any) -> list[PlayerSeasonInputs]:
         # The read-only transaction is open before the first read.
-        assert _FakeSession.options == {"postgresql_readonly": True}
+        assert _FakeSession.options is not None
+        assert _FakeSession.options["postgresql_readonly"] is True
         self.request = request
-        return self.rows
+        self.seasons.append(request["season_year"])
+        return [] if request["season_year"] == self.empty_season else self.rows
 
 
 @pytest.fixture
@@ -172,3 +176,63 @@ def test_a_rerun_is_accepted_and_a_different_report_is_never_replaced(
 
 def test_an_unknown_season_type_is_a_usage_error(database: _Database, tmp_path: Path) -> None:
     assert _run(tmp_path, "--season-type", "play_in").exit_code == 2
+
+
+def _evaluate(output: Path) -> Any:
+    return runner.invoke(main.app, ["features", "evaluate-shrinkage", "--output", str(output)])
+
+
+def test_the_shrinkage_report_reads_every_regular_season_in_one_snapshot(
+    database: _Database, tmp_path: Path
+) -> None:
+    database.rows = [make_row("star01"), make_row("reserve01", RESERVE)]
+
+    result = _evaluate(tmp_path / "new")
+
+    assert result.exit_code == 0, result.output
+    assert _FakeSession.options == {
+        "isolation_level": "REPEATABLE READ",
+        "postgresql_readonly": True,
+    }
+    assert database.seasons == list(range(2000, 2027))
+    assert database.request["season_type"] is SeasonType.REGULAR
+    assert database.engine.disposed
+    (path,) = (tmp_path / "new").iterdir()
+    assert path.name == "shrinkage-evaluation.json"
+    report = json.loads(path.read_text(encoding="utf-8"))
+    summary = json.loads(result.stdout)
+    for rate, site_prior in {"fg3": 100, "ft": 50, "rim_fg": 50}.items():
+        assert report["rates"][rate]["site_prior"] == site_prior
+        assert report["rates"][rate]["pairs"] == {"fit": 46, "held_out": 6}
+        for key, value in summary[rate].items():
+            assert report["rates"][rate][key] == value
+
+
+def test_a_shrinkage_rerun_is_accepted_and_a_different_report_is_never_replaced(
+    database: _Database, tmp_path: Path
+) -> None:
+    database.rows = [make_row("star01"), make_row("reserve01", RESERVE)]
+    assert _evaluate(tmp_path).exit_code == 0
+    path = tmp_path / "shrinkage-evaluation.json"
+    first = path.read_bytes()
+
+    assert _evaluate(tmp_path).exit_code == 0
+    database.rows = [make_row("star01"), make_row("reserve01")]
+    result = _evaluate(tmp_path)
+
+    assert result.exit_code == 1
+    assert "different content" in " ".join(result.output.split())
+    assert path.read_bytes() == first
+
+
+def test_a_missing_season_stops_the_shrinkage_evaluation(
+    database: _Database, tmp_path: Path
+) -> None:
+    database.rows = [make_row("star01"), make_row("reserve01", RESERVE)]
+    database.empty_season = 2013
+
+    result = _evaluate(tmp_path)
+
+    assert result.exit_code == 1
+    assert "[2013]" in result.output
+    assert list(tmp_path.iterdir()) == []

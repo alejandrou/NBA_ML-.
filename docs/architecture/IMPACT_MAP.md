@@ -215,10 +215,10 @@ schema.
 
 ### Generated player metrics
 
-- **Command:** `features report-player-metrics` — read-only; no `features` schema or migration yet
-- **Implementation:** `features/{dictionary,player_season_metrics,cohorts,percentiles,player_season_inputs,report}.py`
+- **Commands:** `features report-player-metrics`, `features evaluate-shrinkage` — read-only; no `features` schema or migration yet
+- **Implementation:** `features/{dictionary,player_season_metrics,cohorts,percentiles,player_season_inputs,report,shrinkage_evaluation}.py`
 - **Inputs / outputs:** the `stats` aggregate player tables in, one JSON report out
-- **Tests:** `test_player_season_metrics.py`, `test_metric_{cohorts,percentiles,dictionary}.py`, `test_player_season_inputs_query.py`, `test_cli_features.py`, `integration/test_player_season_inputs_postgres.py`
+- **Tests:** `test_player_season_metrics.py`, `test_metric_{cohorts,percentiles,dictionary,shrinkage}.py`, `test_player_season_inputs_query.py`, `test_cli_features.py`, `integration/test_player_season_inputs_postgres.py`
 - **Docs:** `docs/architecture/PLAYER_METRICS.md`
 - **Invariants:** `features` stays separate from cached raw source
   material, `core`, and official `stats`; formula versions are recorded;

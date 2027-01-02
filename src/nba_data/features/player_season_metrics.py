@@ -4,8 +4,8 @@
 two runs give identical bytes. A value that cannot be computed is null with a
 reason, never zero.
 
-Any change to a formula, constant, cohort, qualification, or percentile rule
-mints a new version once `F8-031` has stored the first row.
+Any change to a formula, constant, cohort, qualification, percentile rule, or
+category weight mints a new version once `F8-031` has stored the first row.
 """
 
 from __future__ import annotations

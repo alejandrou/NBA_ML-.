@@ -37,9 +37,9 @@ critical_actions:
 
 # Goal
 
-Create the `features` schema and the five tables that hold generated
-player-season metrics, their ranks, profiles, and awards, and record the
-decision that generated metrics are a served product resource. No row is
+Create the `features` schema and the six tables that hold generated
+player-season metrics, their ranks, role definitions, profiles, and awards, and
+record the decision that generated metrics are a served product resource. No row is
 written here; `F8-031` builds and loads them.
 
 # Evidence and current state
@@ -99,6 +99,17 @@ written here; `F8-031` builds and loads them.
         `all_nba` and `all_defensive` have `team_number` only, the rest have
         `vote_rank` only. Unique `(player_id, season_id, definition_version,
         award)`.
+- [x] **Role definitions are stored too** (added 2027-01-02, from the review of
+      `F8-028`): `features.role_definitions` — `definition_version`, `side`
+      (`offensive`, `defensive`), `role_key`, `label`, `description`,
+      `display_order`. Unique `(definition_version, side, role_key)`. The
+      profile keeps only the role's key, and the web takes its wording from the
+      API, so without this table the labels and sentences of `F8-028` would
+      never leave the code.
+- [x] **Shape of `category_scores`** (same date): `{cohort: {category: {"score",
+      "metrics_used"}}}` for `league` and the player's group cohort. `score` is
+      a JSON number with two decimals or null. The column and both roles are
+      null for an unqualified player.
 - [x] **Revision number**: the next free one when the card starts (`0015` once
       F8-046's `0014` merges), with `down_revision` set to the head on
       `origin/main`.
@@ -111,13 +122,14 @@ written here; `F8-031` builds and loads them.
 - `docs/decisions/0023-serve-generated-player-metrics-from-features.md`:
   context, the decision above, what it does not allow (the API computing or
   aggregating, metrics in `stats`, unversioned values), and consequences.
-- `src/nba_data/db/models/features.py` with the five models; one revision
+- `src/nba_data/db/models/features.py` with the six models; one revision
   creating the schema and tables with every check condition frozen as literal
   text; `downgrade` drops them and the schema.
 - `tests/unit/test_features_db_models.py` pins each check condition to the
   revision's text and the allowed values to the constants in
   `src/nba_data/features/` (season types, cohorts, null reasons, position
-  groups and sources, award keys), as `test_ml_db_models.py` does for `ml`.
+  groups and sources, role keys, award keys), as `test_ml_db_models.py` does for
+  `ml`.
 - `tests/unit/test_migration_snapshots.py` covers the new head.
 - `tests/integration/test_features_schema_postgres.py` on disposable
   PostgreSQL: upgrade to head and downgrade one step; each constraint rejects
@@ -125,7 +137,7 @@ written here; `F8-031` builds and loads them.
   season type, percentile 100.01, `cohort_n` below `rank`, an `all_nba` award
   without `team_number`, an `all_star` with a rank, a duplicate natural key);
   deleting a value row removes its ranks.
-- `SYSTEM_DESIGN.md` gains a `features` schema section and the five natural
+- `SYSTEM_DESIGN.md` gains a `features` schema section and the six natural
   keys; `MIGRATION_HEAD_HANDOVER.md` gains the revision, stating that the
   tables are created empty and need no data preflight.
 
@@ -146,9 +158,10 @@ Writing any row (`F8-031`). Applying the revision to `nba`. Any change to
 
 # Cross-track impact
 
-- Additive: five new `features` tables for the metrics routes. The consumer
-  cards already exist — `F6-023` and `F6-024` — so no handoff card is created;
-  record the Open entry in `tasks/CROSS_TRACK.md` pointing at `F6-023` when
+- Additive: six new `features` tables for the metrics routes. `F6-023` was
+  written for five: say in the entry that it also has to serve the role labels
+  and descriptions, which `F7-006` shows. The consumer cards already exist —
+  `F6-023` and `F6-024` — so no handoff card is created; record the Open entry in `tasks/CROSS_TRACK.md` pointing at `F6-023` when
   this card moves to review.
 
 # Implementation notes

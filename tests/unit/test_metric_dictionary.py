@@ -12,12 +12,29 @@ import pytest
 import nba_data.features
 from nba_data.db.repositories.queries.player_stats import AGGREGATE_TABLES
 from nba_data.domain.stat_dimensions import SeasonType, StatFamily
-from nba_data.features.dictionary import METRICS, Direction, MetricCategory, MetricUnit
+from nba_data.features.dictionary import (
+    DEFENSIVE_ROLES,
+    METRICS,
+    OFFENSIVE_ROLES,
+    DefensiveRole,
+    Direction,
+    MetricCategory,
+    MetricUnit,
+    OffensiveRole,
+)
 from nba_data.features.player_season_inputs import INPUT_COLUMNS
 from nba_data.features.player_season_metrics import FORMULAS
 
 FEATURES_DIR = Path(nba_data.features.__file__).parent
-FORBIDDEN = ("sklearn", "numpy", "scipy", "joblib", "nba_data.api", "nba_data.scraping", "nba_data.ml")
+FORBIDDEN = (
+    "sklearn",
+    "numpy",
+    "scipy",
+    "joblib",
+    "nba_data.api",
+    "nba_data.scraping",
+    "nba_data.ml",
+)
 
 
 def test_there_are_37_metrics_each_with_a_formula() -> None:
@@ -55,6 +72,22 @@ def test_the_units_separate_fractions_from_percentages_published_as_0_to_100() -
     percent = {key for key, metric in METRICS.items() if metric.unit is MetricUnit.PERCENT}
 
     assert percent == {"load", "ast", "tov", "stl", "blk", "drb", "orb"}
+
+
+def test_every_role_has_a_label_and_one_sentence() -> None:
+    assert list(OFFENSIVE_ROLES) == list(OffensiveRole)
+    assert list(DEFENSIVE_ROLES) == list(DefensiveRole)
+    assert (len(OFFENSIVE_ROLES), len(DEFENSIVE_ROLES)) == (10, 6)
+    roles = [*OFFENSIVE_ROLES.values(), *DEFENSIVE_ROLES.values()]
+    for role in roles:
+        assert role.description.endswith(".") and role.description.count(". ") == 0
+    assert len({role.label for role in roles}) == 16
+
+
+def test_no_weight_is_negative_and_only_scored_categories_have_one() -> None:
+    assert all(metric.weight >= 0 for metric in METRICS.values())
+    weighted = {metric.category for metric in METRICS.values() if metric.weight}
+    assert weighted == set(MetricCategory) - {MetricCategory.BOX}
 
 
 @pytest.mark.parametrize("season_type", list(SeasonType))

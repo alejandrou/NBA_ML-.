@@ -83,8 +83,8 @@ track has data to serve.
   select-then-insert/update logic, transaction control left to the caller.
 - The CLI command runs the load-target guard and the exclusive load lock, and a
   test proves it constructs no engine without the approval flag.
-- The JSON report gives, per season and season type: definitions written,
-  values inserted, updated, unchanged, and deleted, ranks likewise, profiles
+- The JSON report gives, per season and season type: metric and role definitions
+  written, values inserted, updated, unchanged, and deleted, ranks likewise, profiles
   likewise, awards likewise, null counts by reason, cohort sizes, quarantined
   awards with their reason, and the definition versions. Non-zero exit when a
   season fails, has no rows, or has quarantined awards.

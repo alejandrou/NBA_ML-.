@@ -1,4 +1,4 @@
-"""The JSON report of one season's metrics: coverage, nulls, and extremes.
+"""The JSON report of one season's metrics, roles, and category scores.
 
 No timestamp, and every number a string or an integer, so the same rows always
 give the same bytes.
@@ -9,11 +9,13 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from decimal import Decimal
+from enum import StrEnum
 from typing import Any
 
 from nba_data.domain.stat_dimensions import SeasonType, StatFamily
+from nba_data.features.category_scores import CATEGORY_WEIGHTS, CategoryScore, score_season
 from nba_data.features.cohorts import Cohort, build_cohorts
-from nba_data.features.dictionary import METRICS
+from nba_data.features.dictionary import METRICS, DefensiveRole, OffensiveRole
 from nba_data.features.percentiles import MetricRank, rank_season
 from nba_data.features.player_season_metrics import (
     MetricValue,
@@ -22,6 +24,7 @@ from nba_data.features.player_season_metrics import (
     compute_season_metrics,
     quantize,
 )
+from nba_data.features.roles import PLAYER_ROLES_DEFINITION_VERSION, assign_roles
 
 EXTREMES = 5
 
@@ -34,6 +37,8 @@ def build_player_metrics_report(
     metrics = compute_season_metrics(rows)
     cohorts = build_cohorts(rows, season_type)
     ranks = rank_season(metrics, cohorts)
+    roles = assign_roles(rows, cohorts)
+    scores = score_season(ranks, cohorts)
     qualified = [profile for profile in cohorts.profiles if profile.qualified]
     members = Counter(cohort for profile in qualified for cohort in profile.cohorts)
 
@@ -75,6 +80,58 @@ def build_player_metrics_report(
             }
             for key in METRICS
         },
+        "roles": {
+            "definition_version": PLAYER_ROLES_DEFINITION_VERSION,
+            "offensive": _role_counts(
+                OffensiveRole, [player.offensive for player in roles.values()]
+            ),
+            "defensive": _role_counts(
+                DefensiveRole, [player.defensive for player in roles.values()]
+            ),
+        },
+        "category_scores": {
+            category.value: {
+                cohort.value: _distribution(
+                    [
+                        by_cohort[cohort][category]
+                        for by_cohort in scores.values()
+                        if cohort in by_cohort
+                    ]
+                )
+                for cohort in Cohort
+            }
+            for category in CATEGORY_WEIGHTS
+        },
+    }
+
+
+def _role_counts(
+    roles: type[OffensiveRole] | type[DefensiveRole], assigned: Sequence[StrEnum | None]
+) -> dict[str, int]:
+    """Qualified players in each role, and in none for lack of data."""
+
+    counts = Counter(assigned)
+    return {**{role.value: counts[role] for role in roles}, "null": counts[None]}
+
+
+def _distribution(scores: Sequence[CategoryScore]) -> dict[str, int | str | None]:
+    """`p25` is the lowest score that at least 25 % of the players are at or below."""
+
+    ordered = sorted(entry.score for entry in scores if entry.score is not None)
+    count = len(ordered)
+
+    def at(percent: int) -> str | None:
+        # One player's score, never an average of two.
+        return str(ordered[max(0, -(-count * percent // 100) - 1)]) if ordered else None
+
+    return {
+        "scored": count,
+        "null": len(scores) - count,
+        "min": at(0),
+        "p25": at(25),
+        "p50": at(50),
+        "p75": at(75),
+        "max": at(100),
     }
 
 

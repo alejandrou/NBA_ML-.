@@ -20,14 +20,16 @@ from nba_data.domain.stat_dimensions import SeasonType, StatFamily
 from nba_data.features.cohorts import COHORT_INPUTS
 from nba_data.features.dictionary import METRICS
 from nba_data.features.player_season_metrics import LEAGUE_RATE_INPUTS, PlayerSeasonInputs
+from nba_data.features.roles import ROLE_INPUTS
 
-# Every `family.column` a formula, a league rate, or a cohort rule reads.
+# Every `family.column` a formula, a league rate, or a cohort or role rule reads.
 INPUT_COLUMNS: tuple[str, ...] = tuple(
     dict.fromkeys(
         (
             *COHORT_INPUTS,
             *(name for names in LEAGUE_RATE_INPUTS.values() for name in names),
             *(name for definition in METRICS.values() for name in definition.inputs),
+            *ROLE_INPUTS,
         )
     )
 )
